@@ -52,6 +52,20 @@ android {
         versionName flutterVersionName
     }
 
+    // Always the key in ~/.android. Without this, GitHub's computers look in
+    // another folder and make a new key, and phones refuse that update.
+    signingConfigs {
+        debug {
+            def key = new File(System.getProperty('user.home'), '.android/debug.keystore')
+            if (key.exists()) {
+                storeFile key
+                storePassword 'android'
+                keyAlias 'androiddebugkey'
+                keyPassword 'android'
+            }
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

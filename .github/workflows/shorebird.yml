@@ -26,6 +26,7 @@ permissions:
   contents: write   # setup saves shorebird.yaml back to the repo
 
 env:
+  TASKLY_KEY_SHA1: '08:D5:F6:56:B1:57:11:33:A8:08:13:ED:D1:B7:33:1F:18:86:D8:5F'   # public fingerprint, not a secret
   SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
   JOB: ${{ github.event.inputs.job || (startsWith(github.ref_name, 'sb-setup') && 'setup') || (startsWith(github.ref_name, 'sb-release') && 'release') || 'patch' }}
 
@@ -82,6 +83,11 @@ jobs:
         run: |
           mkdir -p ~/.android
           echo "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" | base64 --decode > ~/.android/debug.keystore
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+          # Stop now if this is not the key Taskly on the phones is signed with.
+          if ! keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -q "$TASKLY_KEY_SHA1"; then
+            echo "::error::ANDROID_DEBUG_KEYSTORE is not Taskly's signing key"; exit 1
+          fi
 
       - name: Setup - add Taskly to Shorebird
         if: env.JOB == 'setup'
@@ -120,9 +126,33 @@ jobs:
           code=${PIPESTATUS[0]}
           [ "$code" = "0" ] || { grep -v '^\[Process.run\]\|^Exited with code\|^stdout:\|^stderr:\|^$' run.log | tail -15 | while IFS= read -r l; do echo "::error::$l"; done; exit $code; }
 
+      - name: Check the APK's signature
+        if: env.JOB == 'release'
+        run: |
+          want=$(echo "$TASKLY_KEY_SHA1" | tr -d ':' | tr 'A-F' 'a-f')
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee cert.txt
+          grep -q "$want" cert.txt || { echo "::error::The APK has the wrong signature"; exit 1; }
+
       - name: Keep the APK
         if: env.JOB == 'release'
         uses: actions/upload-artifact@v4
         with:
           name: Taskly-shorebird-apk
           path: build/app/outputs/flutter-apk/*.apk
+
+      # Branch "ci-result" holds only the last result (it is replaced each time),
+      # so it can be fetched with git instead of downloading by hand.
+      - name: Save the result in the ci-result branch
+        if: always() && env.JOB != 'setup'
+        run: |
+          rm -rf /tmp/out && mkdir -p /tmp/out
+          echo "${{ github.ref_name }} ${{ job.status }}" > /tmp/out/status.txt
+          [ -f run.log ] && tail -200 run.log > /tmp/out/log.txt
+          [ "$JOB" = release ] && cp build/app/outputs/flutter-apk/app-release.apk /tmp/out/ || true
+          cd /tmp/out
+          git init -q -b ci-result
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "${{ github.ref_name }}: ${{ job.status }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-result
