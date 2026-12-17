@@ -49,6 +49,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       # Normal Flutter, so "flutter pub get" writes android/local.properties
       # (Gradle needs it before Shorebird can look at the project).
@@ -64,6 +65,18 @@ jobs:
       - uses: shorebirdtech/setup-shorebird@v1
         with:
           cache: true
+
+      # The project allows Gradle 8 GB, but the GitHub computer has about 8 GB
+      # in total. Settings in ~/.gradle win over android/gradle.properties.
+      - name: Use less memory on GitHub
+        run: |
+          free -h; nproc
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'END'
+          org.gradle.jvmargs=-Xmx3G -XX:MaxMetaspaceSize=1G
+          kotlin.daemon.jvmargs=-Xmx1536m
+          org.gradle.workers.max=2
+          END
 
       - name: Use Taskly's signing key
         run: |
