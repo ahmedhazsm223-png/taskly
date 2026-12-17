@@ -67,3 +67,90 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  # ── Android + Shorebird (instant updates) ─────────────────────────
+  # This Mac is too old for Shorebird (needs macOS 14), so it runs here.
+  #
+  # Codemagic > Teams > Global variables and secrets, group "shorebird":
+  #   SHOREBIRD_TOKEN          API key from console.shorebird.dev
+  #                            (Account > API Keys), Secure
+  #   ANDROID_DEBUG_KEYSTORE   the signing key as base64 (same key as the
+  #                            APKs built on the Mac, so the app updates
+  #                            in place and Google sign-in keeps working), Secure
+  #
+  # 1) shorebird-setup   once: adds Taskly to Shorebird, prints app_id
+  # 2) shorebird-release a full version (APK) users install once
+  # 3) shorebird-patch   a small fix sent straight to those users
+
+  shorebird-setup:
+    name: Shorebird 1 - Setup (once)
+    max_build_duration: 20
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - shorebird
+    scripts:
+      - &shorebird_install
+        name: Install Shorebird
+        script: |
+          curl --proto '=https' --tlsv1.2 -sSfL https://shorebird.dev/install.sh | bash
+          echo PATH="$HOME/.shorebird/bin:$PATH" >> $CM_ENV
+      - name: Add Taskly to Shorebird
+        script: |
+          if [ -f shorebird.yaml ]; then
+            echo "Already set up:"; cat shorebird.yaml; exit 0
+          fi
+          printf 'Taskly\n' | shorebird init --force --verbose
+          echo "================ COPY THIS ================"
+          grep app_id shorebird.yaml
+          echo "==========================================="
+    artifacts:
+      - shorebird.yaml
+
+  shorebird-release:
+    name: Shorebird 2 - Release Android APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      groups:
+        - shorebird
+      java: 17
+    scripts:
+      - *shorebird_install
+      - &signing_key
+        name: Use Taskly's signing key
+        script: |
+          mkdir -p ~/.android
+          echo "$ANDROID_DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+      - name: Get packages
+        script: flutter pub get
+      - name: Shorebird release
+        script: |
+          shorebird release android --artifact=apk \
+            --flutter-version=3.29.3 --no-confirm
+    artifacts:
+      - build/app/outputs/flutter-apk/*.apk
+
+  shorebird-patch:
+    name: Shorebird 3 - Patch (instant update)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    inputs:
+      release_version:
+        description: Version to patch, e.g. 1.1.0+2002 (or "latest")
+        type: string
+        default: latest
+    environment:
+      groups:
+        - shorebird
+      java: 17
+    scripts:
+      - *shorebird_install
+      - *signing_key
+      - name: Get packages
+        script: flutter pub get
+      - name: Shorebird patch
+        script: |
+          shorebird patch android \
+            --release-version=${{ inputs.release_version }} \
+            --allow-asset-diffs --no-confirm

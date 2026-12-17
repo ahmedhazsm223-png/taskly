@@ -26,7 +26,7 @@ class AppFirebase {
   bool get isReady => _ready;
 
   /// App version sent with feedback (keep in step with pubspec.yaml).
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.1.0';
 
   Future<void> init() async {
     if (kIsWeb || !Platform.isAndroid) return; // iOS: no config file yet
