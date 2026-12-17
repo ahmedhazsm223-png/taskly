@@ -1,0 +1,69 @@
+# Codemagic builds the iPhone version of Taskly on Apple computers in the
+# cloud (this Mac cannot run the Xcode that Flutter needs).
+#
+# 1) ios-check       – free, no Apple account. Proves the iPhone build works.
+#                      The result cannot be installed on a phone.
+# 2) ios-testflight  – needs an Apple Developer account ($99/year). Builds a
+#                      signed app and uploads it to TestFlight, so people can
+#                      install it on their iPhones.
+
+workflows:
+  ios-check:
+    name: iOS build check (no signing)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: 3.29.3
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Install iOS libraries
+        script: cd ios && pod install --repo-update
+      - name: Build iOS (no code signing)
+        script: flutter build ios --release --no-codesign
+    artifacts:
+      - build/ios/iphoneos/*.app
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-testflight:
+    name: iOS to TestFlight
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+    integrations:
+      # The name you give the App Store Connect API key in Codemagic
+      # (Team settings > Integrations > Developer Portal).
+      app_store_connect: Taskly ASC key
+    environment:
+      flutter: 3.29.3
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        # Must match the app you create in App Store Connect, and
+        # PRODUCT_BUNDLE_IDENTIFIER in ios/Runner.xcodeproj.
+        bundle_identifier: com.example.toDoTask
+      vars:
+        # App Store Connect > your app > App Information > Apple ID (a number).
+        APP_STORE_APPLE_ID: "0000000000"
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Install iOS libraries
+        script: cd ios && pod install --repo-update
+      - name: Use the signing profiles
+        script: xcode-project use-profiles
+      - name: Build signed IPA
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          flutter build ipa --release \
+            --build-number=$((LATEST + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

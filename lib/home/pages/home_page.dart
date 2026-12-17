@@ -1,13 +1,41 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_slidable/flutter_slidable.dart';
-import 'package:lottie/lottie.dart';
-import 'package:to_do_task/home/cubit/add_task_cubit.dart';
-import 'package:to_do_task/home/widgets/floating_button_widget.dart';
+import 'dart:async';
+import 'package:to_do_task/core/update/app_update.dart';
+import 'package:to_do_task/core/cloud/cloud_sync.dart';
+import 'package:to_do_task/home/widgets/update_sheet.dart';
 
-import '../widgets/app_bar_widget.dart';
-import '../widgets/snacBar_widget.dart';
+import 'package:to_do_task/home/widgets/task_more_sheet.dart';
+import 'package:to_do_task/home/widgets/task_action.dart';
+import 'package:to_do_task/home/widgets/daily_done_sheet.dart';
+import 'package:to_do_task/core/cache/shared_pref_helper.dart';
+import 'package:to_do_task/core/home_widget/app_home_widget.dart';
+import 'package:to_do_task/core/notifications/app_local_notifications.dart';
+import 'package:to_do_task/core/settings/settings_cubit.dart';
+import 'package:to_do_task/core/notifications/local_notification_service.dart';
+import 'package:to_do_task/core/l10n/app_strings.dart';
+import 'package:to_do_task/core/layout/responsive.dart';
+import 'package:to_do_task/core/theme/app_colors.dart';
+import 'package:to_do_task/core/utils/keyboard.dart';
+import 'package:to_do_task/home/cubit/add_task_cubit.dart';
+import 'package:to_do_task/home/models/task_model.dart';
+import 'package:to_do_task/home/pages/alarm_page.dart';
+import 'package:to_do_task/home/pages/calendar_page.dart';
+import 'package:to_do_task/home/pages/focus_page.dart';
+import 'package:to_do_task/home/pages/wins_page.dart';
+import 'package:to_do_task/home/widgets/home_extras.dart';
+import 'package:to_do_task/home/pages/stats_page.dart';
+import 'package:to_do_task/home/widgets/app_snack_bar.dart';
+import 'package:to_do_task/home/widgets/celebration_dialog.dart';
+import 'package:to_do_task/home/widgets/empty_state.dart';
+import 'package:to_do_task/home/widgets/filter_bar.dart';
+import 'package:to_do_task/home/widgets/floating_button_widget.dart';
+import 'package:to_do_task/home/widgets/home_header.dart';
+import 'package:to_do_task/home/widgets/progress_card.dart';
+import 'package:to_do_task/home/widgets/settings_sheet.dart';
+import 'package:to_do_task/home/widgets/task_card.dart';
+import 'package:to_do_task/home/widgets/task_editor_sheet.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -28,213 +56,507 @@ class HomePageBody extends StatefulWidget {
   State<HomePageBody> createState() => _HomePageBodyState();
 }
 
-class _HomePageBodyState extends State<HomePageBody> {
+class _HomePageBodyState extends State<HomePageBody>
+    with WidgetsBindingObserver {
   final TextEditingController controller = TextEditingController();
+  final TextEditingController searchController = TextEditingController();
+  bool searching = false;
+  StreamSubscription<Uri?>? _widgetClicks;
+  StreamSubscription<NotificationTap>? _notificationTaps;
+
+  AddTaskCubit get cubit => context.read<AddTaskCubit>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // The home screen widget's "+" button opens the new-task sheet.
+    final homeWidget = AppHomeWidget.instance;
+    homeWidget.launchedWith().then(_onWidgetLink);
+    _widgetClicks = homeWidget.clicks.listen(_onWidgetLink);
+    // A tapped reminder (or a ringing alarm) opens the app.
+    final notifications = AppLocalNotifications.instance;
+    notifications.launchPayload().then(_onNotificationTap);
+    _notificationTaps = notifications.taps.listen(_onNotificationTap);
+    // Cloud save: uploads a few seconds after each change (when on).
+    _cloudCubit = cubit;
+    CloudSync.instance.attach(_cloudCubit);
+    // "New update ready" / your message from Remote Config.
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) checkForUpdateOnStart(context);
+    });
+  }
+
+  late final AddTaskCubit _cloudCubit;
+
+  /// Back on screen: tasks may have been finished from the home screen
+  /// widget or a notification while away, and it may be a new day.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // New message or update from Remote Config? (at most once an hour)
+    AppUpdate.instance.check();
+    SharedPrefHelper.reload().then((_) {
+      if (mounted) cubit.loadTasks();
+    });
+  }
+
+  /// An alarm task's notification opened the app: show the alarm screen.
+  void _onNotificationTap(NotificationTap? tap) {
+    if (tap == null || !mounted) return;
+    // "📞 Call Dr. Ahmed" button on a reminder: stop it and open the action.
+    if (tap.actionId == AppLocalNotifications.openAction) {
+      final found = cubit.fromPayload(tap.payload);
+      final action = found?.step?.action ?? found?.task.action;
+      if (found != null && action != null) {
+        cubit.stopAlarm(found.task.id, tap.id);
+        runTaskAction(context, action);
+      }
+      return;
+    }
+    if (tap.actionId != null) return; // buttons are handled in the background
+    final found = cubit.fromPayload(tap.payload);
+    if (found == null) return;
+    final task = found.task;
+    final step = found.step;
+    if (step != null) {
+      // A checklist step's alarm: the alarm screen shows the step.
+      if (!step.alarm || step.isDone) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      Navigator.of(context).push(AlarmPage.route(
+        task: task.copyWith(
+            title: step.title, notes: task.title, action: () => step.action),
+        onStop: () => cubit.stopAlarm(task.id, tap.id),
+        onDone: () {
+          cubit.stopAlarm(task.id, tap.id);
+          cubit.completeSubtask(task.id, step.id);
+        },
+      ));
+      return;
+    }
+    if (!task.alarm || task.isDone) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    Navigator.of(context).push(AlarmPage.route(
+      task: task,
+      onStop: () => cubit.stopAlarm(task.id, tap.id),
+      onDone: () {
+        cubit.stopAlarm(task.id, tap.id);
+        cubit.toggleDone(task.id, true);
+      },
+    ));
+  }
+
+  void _onWidgetLink(Uri? uri) {
+    if (uri == null || !mounted) return;
+    if (uri.host == AppHomeWidget.addTaskUri.host) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      addWithDetails();
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _widgetClicks?.cancel();
+    _notificationTaps?.cancel();
+    CloudSync.instance.detach(_cloudCubit);
     controller.dispose();
+    searchController.dispose();
     super.dispose();
   }
 
-  void addTask() {
+  // ── Actions ────────────────────────────────────────────────
+  void quickAdd() {
+    // Nothing typed yet: open the full "New task" sheet instead.
     if (controller.text.trim().isEmpty) {
-      scaffoldMess();
+      addWithDetails();
       return;
     }
-    final cubit = context.read<AddTaskCubit>();
     cubit.addTask(controller.text);
     controller.clear();
-    FocusScope.of(context).unfocus();
+    hideKeyboard();
   }
 
-  void scaffoldMess() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      snackBarWidget(),
+  Future<void> addWithDetails() async {
+    hideKeyboard();
+    final draft = await showTaskEditor(context, initialTitle: controller.text);
+    hideKeyboard();
+    if (draft == null) return;
+    cubit.addTask(
+      draft.title,
+      categoryId: draft.categoryId,
+      dueDate: draft.dueDate,
+      repeatMinutes: draft.repeatMinutes,
+      everyDay: draft.everyDay,
+      notes: draft.notes,
+      subtasks: draft.subtasks,
+      alarm: draft.alarm,
+      voice: draft.voice,
+      attachments: draft.attachments,
+      action: draft.action,
+      priority: draft.priority,
+      weekdays: draft.weekdays,
+      monthDay: draft.monthDay,
+      remindBefore: draft.remindBefore,
+    );
+    controller.clear();
+  }
+
+  Future<void> edit(Task task) async {
+    hideKeyboard();
+    final draft = await showTaskEditor(context, task: task);
+    hideKeyboard();
+    if (draft == null) return;
+    cubit.updateTask(
+      task.id,
+      title: draft.title,
+      categoryId: draft.categoryId,
+      dueDate: draft.dueDate,
+      repeatMinutes: draft.repeatMinutes,
+      everyDay: draft.everyDay,
+      notes: draft.notes,
+      subtasks: draft.subtasks,
+      alarm: draft.alarm,
+      voice: draft.voice,
+      attachments: draft.attachments,
+      action: draft.action,
+      priority: draft.priority,
+      weekdays: draft.weekdays,
+      monthDay: draft.monthDay,
+      remindBefore: draft.remindBefore,
     );
   }
 
+  void delete(Task task) {
+    hideKeyboard();
+    final removed = cubit.removeTask(task.id);
+    if (removed == null) return;
+    showAppSnackBar(
+      context,
+      context.tr.taskDeleted,
+      actionLabel: context.tr.undo,
+      onAction: () => cubit.restore([removed]),
+    );
+  }
+
+  void clearCompleted() {
+    hideKeyboard();
+    final removed = cubit.clearCompleted();
+    if (removed.isEmpty) return;
+    showAppSnackBar(
+      context,
+      context.tr.tasksCleared(removed.length),
+      actionLabel: context.tr.undo,
+      onAction: () => cubit.restore(removed),
+    );
+  }
+
+  void toggleSearch() {
+    hideKeyboard();
+    setState(() => searching = !searching);
+    if (!searching) {
+      searchController.clear();
+      cubit.setQuery('');
+    }
+  }
+
+  Future<void> openCalendar() async {
+    hideKeyboard();
+    await Navigator.push(context, CalendarPage.route(cubit));
+    hideKeyboard();
+  }
+
+  Future<void> openFocus() async {
+    hideKeyboard();
+    await Navigator.push(context, FocusPage.route(cubit, onEdit: edit));
+    hideKeyboard();
+  }
+
+  Future<void> openWins() async {
+    hideKeyboard();
+    await Navigator.push(context, WinsPage.route(cubit));
+  }
+
+  Future<void> openStats() async {
+    hideKeyboard();
+    await Navigator.push(context, StatsPage.route(cubit));
+    hideKeyboard();
+  }
+
+  Future<void> openSettings() async {
+    hideKeyboard();
+    await showSettingsSheet(context, tasks: cubit);
+    hideKeyboard();
+  }
+
+  // ── UI ─────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AddTaskCubit, AddTaskState>(
+    // Reminder notifications use the current language.
+    cubit.reminderLabel = context.tr.reminder;
+    AppLocalNotifications.instance
+      ..doneLabel = context.tr.doneShort
+      ..stopLabel = context.tr.stop
+      ..snoozeLabel = context.tr.snooze15;
+    cubit.strings = context.tr;
+
+    return BlocConsumer<AddTaskCubit, AddTaskState>(
+      listenWhen: (_, state) => state is AddTaskAllDone,
+      listener: (context, _) => showCelebration(context),
       builder: (context, state) {
-        final cubit = context.read<AddTaskCubit>();
         return GestureDetector(
-          onTap: () {
-            FocusScope.of(context).unfocus();
-          },
+          onTap: hideKeyboard,
           child: Scaffold(
-            appBar: appBarWidget(),
-            backgroundColor: Colors.deepPurple,
-            body: cubit.toDoList.isEmpty
-                ? Center(
-                    child: Lottie.asset(
-                      'assets/taskmana.json',
-                      repeat: false,
+            body: SafeArea(
+              bottom: false,
+              // On tablets / landscape keep a centered, readable column.
+              child: MaxWidthBox(
+                // SliverAppBar header that shrinks while the list scrolls.
+                child: NestedScrollView(
+                  headerSliverBuilder: (context, _) => [
+                    HomeHeader(
+                      name: context.select<SettingsCubit, String>(
+                          (c) => c.state.userName),
+                      streak: cubit.currentStreak,
+                      searching: searching,
+                      onSearch: toggleSearch,
+                      onCalendar: openCalendar,
+                      onStats: openStats,
+                      onSettings: openSettings,
                     ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(
-                      top: 20,
-                      right: 20,
-                      left: 20,
+                    SliverToBoxAdapter(
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                        child: searching
+                            ? _searchField()
+                            : const SizedBox(width: double.infinity),
+                      ),
                     ),
-                    child: ListView.builder(
-                      itemCount: cubit.toDoList.length,
-                      itemBuilder: (context, i) {
-                        final task = cubit.toDoList[i];
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: cubit.taskColors[task[4]],
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          margin: const EdgeInsets.symmetric(
-                            vertical: 10,
-                          ),
-                          child: Slidable(
-                            endActionPane: ActionPane(
-                              motion: const DrawerMotion(),
-                              children: [
-                                SlidableAction(
-                                  onPressed: (c) {
-                                    cubit.editTask(i);
-                                    controller.text = task[0];
-                                  },
-                                  backgroundColor: Colors.blue,
-                                  foregroundColor: Colors.white,
-                                  icon: Icons.create,
-                                  label: 'EDIT',
-                                ),
-                                SlidableAction(
-                                  borderRadius: const BorderRadius.only(
-                                    topRight: Radius.circular(8),
-                                    bottomRight: Radius.circular(8),
-                                  ),
-                                  onPressed: (c) {
-                                    cubit.removeTask(i);
-                                  },
-                                  backgroundColor: Colors.red,
-                                  foregroundColor: Colors.white,
-                                  icon: CupertinoIcons.delete,
-                                  label: 'Delete',
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (cubit.selectedColorIndex == i)
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: Row(
-                                        children: List.generate(
-                                          cubit.taskColors.length,
-                                          (index) {
-                                            return Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 6,
-                                              ),
-                                              child: InkWell(
-                                                onTap: () {
-                                                  cubit.changeTaskColor(
-                                                    i,
-                                                    index,
-                                                  );
-                                                },
-                                                child: Container(
-                                                  width: 40,
-                                                  height: 40,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        cubit.taskColors[index],
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(
-                                                      color: task[4] == index
-                                                          ? Colors.white
-                                                          : Colors.transparent,
-                                                      width: 3,
-                                                    ),
-                                                  ),
-                                                  child: task[4] == index
-                                                      ? const Icon(
-                                                          Icons.check,
-                                                          color: Colors.white,
-                                                        )
-                                                      : null,
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ListTile(
-                                  leading: Checkbox(
-                                    activeColor: Colors.white,
-                                    checkColor: cubit.taskColors[task[4]],
-                                    value: task[1],
-                                    onChanged: (value) {
-                                      cubit.changeTaskStatus(
-                                        i,
-                                        value ?? false,
-                                      );
-                                    },
-                                    side: const BorderSide(
-                                      color: Colors.white,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    '${task[0]}',
-                                    style: TextStyle(
-                                      color: task[1]
-                                          ? Colors.grey.shade300
-                                          : Colors.white,
-                                      decoration: task[1]
-                                          ? TextDecoration.lineThrough
-                                          : TextDecoration.none,
-                                      decorationThickness: 2,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 18,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${task[3]}',
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  trailing: IconButton(
-                                    padding: EdgeInsets.zero,
-                                    onPressed: () {
-                                      cubit.selectColor(i);
-                                    },
-                                    icon: const Icon(
-                                      CupertinoIcons.paintbrush,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-            floatingActionButton: FloatingButtonWidget(
-              controller: controller,
-              onPressed: addTask,
+                    const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                  ],
+                  body: _taskList(),
+                ),
+              ),
+            ),
+            floatingActionButtonLocation:
+                FloatingActionButtonLocation.centerFloat,
+            floatingActionButton: MaxWidthBox(
+              alignment: Alignment.bottomCenter,
+              child: FloatingButtonWidget(
+                controller: controller,
+                onPressed: quickAdd,
+                onDetails: addWithDetails,
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _searchField() {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: TextField(
+        controller: searchController,
+        autofocus: true,
+        onChanged: cubit.setQuery,
+        style: TextStyle(color: p.textPrimary),
+        decoration: InputDecoration(
+          hintText: context.tr.searchHint,
+          hintStyle: TextStyle(color: p.textHint),
+          prefixIcon: Icon(CupertinoIcons.search, color: p.textSecondary),
+          filled: true,
+          fillColor: p.surface,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(26),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _taskList() {
+    final p = context.palette;
+    final tr = context.tr;
+
+    if (cubit.tasks.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 120),
+          child: EmptyState(
+              title: tr.emptyTitle, body: tr.emptyBody, emoji: 'e_seed'),
+        ),
+      );
+    }
+
+    final visible = cubit.visibleTasks;
+    final ongoing = OngoingCards.pick(cubit.tasks);
+    const padding = EdgeInsets.fromLTRB(20, 8, 20, 120);
+    final header = Column(
+      children: [
+        // Tap: "Today's wins" (the tasks you finished today, as cards).
+        GestureDetector(
+          onTap: openWins,
+          child: ProgressCard(
+            done: cubit.doneCount,
+            total: cubit.tasks.length,
+            goal: cubit.dailyGoal,
+            doneToday: cubit.doneToday,
+          ),
+        ),
+        if (ongoing.isNotEmpty) ...[
+          _SectionTitle(tr.ongoing),
+          OngoingCards(tasks: ongoing, onOpen: edit),
+          const SizedBox(height: 8),
+        ],
+        if (cubit.tasks.any((t) => t.categoryId != null)) ...[
+          _SectionTitle(tr.categories),
+          CategoryCards(
+            tasks: cubit.tasks,
+            selectedId: cubit.categoryFilter,
+            onSelect: cubit.setCategoryFilter,
+          ),
+          const SizedBox(height: 14),
+        ],
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            // Clip, so the chips don't slide under the round button.
+            Expanded(
+              child: ClipRect(
+                child: FilterBar(cubit: cubit, onClear: clearCompleted),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _FocusButton(onTap: openFocus),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 28),
+            child: EmptyState(
+              title: tr.noResultsTitle,
+              body: tr.noResultsBody,
+              compact: true,
+              emoji: 'e_sun',
+            ),
+          ),
+      ],
+    );
+
+    Widget card(Task t) => TaskCard(
+          key: ValueKey(t.id),
+          task: t,
+          colorPickerOpen: cubit.colorPickerTaskId == t.id,
+          onToggle: (v) {
+            hideKeyboard();
+            checkTask(context, cubit, t, v);
+          },
+          onEdit: () => edit(t),
+          onDelete: () => delete(t),
+          onColorButton: () {
+            hideKeyboard();
+            cubit.toggleColorPicker(t.id);
+          },
+          onColorPicked: (i) => cubit.changeColor(t.id, i),
+          onSubtaskToggle: (id) => cubit.toggleSubtask(t.id, id),
+          onPin: () => cubit.togglePin(t.id),
+          onMore: () => showTaskMoreSheet(context, cubit, t),
+        );
+
+    // Long-press and drag to reorder (only on the full, unfiltered list).
+    if (cubit.canReorder) {
+      return ReorderableListView.builder(
+        padding: padding,
+        header: header,
+        footer: cubit.tasks.length > 1
+            ? Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Center(
+                  child: Text(
+                    tr.dragHint,
+                    style: TextStyle(fontSize: 12, color: p.textHint),
+                  ),
+                ),
+              )
+            : null,
+        itemCount: visible.length,
+        itemBuilder: (_, i) => card(visible[i]),
+        onReorder: cubit.reorder,
+        proxyDecorator: (child, _, anim) => AnimatedBuilder(
+          animation: anim,
+          builder: (_, c) => Transform.scale(
+            scale: 1 + 0.03 * Curves.easeOut.transform(anim.value),
+            child: Material(type: MaterialType.transparency, child: c),
+          ),
+          child: child,
+        ),
+      );
+    }
+
+    return ListView(
+      padding: padding,
+      children: [header, ...visible.map(card)],
+    );
+  }
+}
+
+/// Round button that opens Focus mode (today's tasks as swipe cards).
+class _FocusButton extends StatelessWidget {
+  const _FocusButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Tooltip(
+      message: context.tr.focus,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: p.primary,
+            shape: BoxShape.circle,
+            boxShadow: p.shadow,
+          ),
+          child: Icon(CupertinoIcons.square_stack_3d_up_fill,
+              size: 18, color: p.onPrimary),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small bold title above a home section ("In progress", "Categories").
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            color: context.palette.textPrimary,
+          ),
+        ),
+      ),
     );
   }
 }

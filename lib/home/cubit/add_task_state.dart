@@ -5,6 +5,7 @@ sealed class AddTaskState {}
 
 final class AddTaskInitial extends AddTaskState {}
 
-final class AddTaskEdit extends AddTaskState {}
-
 final class AddTaskSuccess extends AddTaskState {}
+
+/// Every task is completed: time to celebrate.
+final class AddTaskAllDone extends AddTaskState {}

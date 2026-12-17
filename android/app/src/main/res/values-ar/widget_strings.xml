@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">شاهد مهام اليوم بنظرة سريعة</string>
+    <string name="widget_preview_title">اليوم</string>
+    <string name="widget_preview_task">اشرب الماء</string>
+    <string name="widget_mark_done">تم الإنجاز</string>
+    <string name="widget_delete">حذف</string>
+    <string name="quick_add_title">أضف مهمة</string>
+    <string name="quick_add_hint">ماذا تريد أن تفعل؟</string>
+    <string name="quick_add_button">إضافة</string>
+    <string name="share_add_label">أضف إلى Taskly</string>
+</resources>

@@ -1,0 +1,60 @@
+{
+  "parameters": {
+    "welcome_text": {
+      "defaultValue": {
+        "useInAppDefault": true
+      },
+      "description": "true",
+      "valueType": "STRING"
+    },
+    "update_notes_ar": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "What's new (Arabic).",
+      "valueType": "STRING"
+    },
+    "announcement_ar": {
+      "defaultValue": {
+        "value": "مرحبًا 👋 أهلًا بك في Taskly الجديد!"
+      },
+      "description": "Same message in Arabic.",
+      "valueType": "STRING"
+    },
+    "announcement_en": {
+      "defaultValue": {
+        "value": "Hello 👋 Welcome to the new Taskly!"
+      },
+      "description": "A short message shown once to every user (English). Empty = none.",
+      "valueType": "STRING"
+    },
+    "update_notes_en": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "What's new (English).",
+      "valueType": "STRING"
+    },
+    "update_url": {
+      "defaultValue": {
+        "value": ""
+      },
+      "description": "Where the Update button goes. Empty = Google Play page.",
+      "valueType": "STRING"
+    },
+    "min_build": {
+      "defaultValue": {
+        "value": "0"
+      },
+      "description": "Builds below this MUST update (no Later button).",
+      "valueType": "NUMBER"
+    },
+    "latest_build": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "Newest build number (the +N in pubspec version). Higher than the user's build = 'New update ready'.",
+      "valueType": "NUMBER"
+    }
+  }
+}

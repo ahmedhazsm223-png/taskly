@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">See today\'s tasks at a glance</string>
+    <string name="widget_preview_title">Today</string>
+    <string name="widget_preview_task">Drink water</string>
+    <string name="widget_mark_done">Mark as done</string>
+    <string name="widget_delete">Delete</string>
+    <string name="quick_add_title">Add a task</string>
+    <string name="quick_add_hint">What do you need to do?</string>
+    <string name="quick_add_button">Add</string>
+    <string name="share_add_label">Add to Taskly</string>
+</resources>

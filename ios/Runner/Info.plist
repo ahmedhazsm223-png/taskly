@@ -2,10 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 	<dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Taskly uses the camera to attach photos to your tasks.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Taskly lets you attach photos and videos to your tasks.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Taskly uses the microphone to record voice notes for your tasks.</string>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>To Do Task</string>
+		<string>Taskly</string>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>

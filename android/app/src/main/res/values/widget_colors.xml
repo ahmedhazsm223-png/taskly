@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget colors (light). Dark versions are in values-night. -->
+<resources>
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_row">#F2F2F3</color>
+    <color name="widget_primary">#111111</color>
+    <color name="widget_on_primary">#FFFFFF</color>
+    <color name="widget_text_primary">#111111</color>
+    <color name="widget_text_secondary">#7A7A80</color>
+    <color name="widget_text_hint">#B5B5BA</color>
+    <color name="widget_danger">#E0524F</color>
+    <color name="widget_card_0">#FFE3E1</color>
+    <color name="widget_card_1">#DDEBFF</color>
+    <color name="widget_card_2">#E2F4DF</color>
+    <color name="widget_card_3">#FFF1CC</color>
+    <color name="widget_card_4">#EDE2FF</color>
+    <color name="widget_progress">#34C759</color>
+</resources>
