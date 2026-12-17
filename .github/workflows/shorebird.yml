@@ -50,6 +50,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Normal Flutter, so "flutter pub get" writes android/local.properties
+      # (Gradle needs it before Shorebird can look at the project).
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - name: Prepare the project
+        run: flutter pub get
+
       - uses: shorebirdtech/setup-shorebird@v1
         with:
           cache: true
