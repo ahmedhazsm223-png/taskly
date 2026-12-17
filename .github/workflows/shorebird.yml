@@ -1,0 +1,82 @@
+# Shorebird (instant updates) on GitHub's computers.
+# Claude starts these by pushing a git tag:
+#   sb-setup-N    → add Taskly to Shorebird and save shorebird.yaml here
+#   sb-release-N  → build the full APK (download it from the run's Artifacts)
+#   sb-patch-N    → send a patch straight to users' phones
+# You can also start them by hand: Actions tab → Shorebird → Run workflow.
+#
+# Repo Settings → Secrets and variables → Actions → New repository secret:
+#   SHOREBIRD_TOKEN          API key from console.shorebird.dev (Account → API Keys)
+#   ANDROID_DEBUG_KEYSTORE   text inside taskly_signing_key_base64.txt
+name: Shorebird
+
+on:
+  push:
+    tags: ['sb-setup-*', 'sb-release-*', 'sb-patch-*']
+  workflow_dispatch:
+    inputs:
+      job:
+        description: setup, release or patch
+        required: true
+        default: patch
+        type: choice
+        options: [setup, release, patch]
+
+permissions:
+  contents: write   # setup saves shorebird.yaml back to the repo
+
+env:
+  SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+  JOB: ${{ github.event.inputs.job || (startsWith(github.ref_name, 'sb-setup') && 'setup') || (startsWith(github.ref_name, 'sb-release') && 'release') || 'patch' }}
+
+jobs:
+  shorebird:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Use Taskly's signing key
+        run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" | base64 --decode > ~/.android/debug.keystore
+
+      - name: Setup - add Taskly to Shorebird
+        if: env.JOB == 'setup'
+        run: |
+          if [ -f shorebird.yaml ]; then echo "Already set up"; cat shorebird.yaml; exit 0; fi
+          printf 'Taskly\n' | shorebird init --force --verbose
+          cat shorebird.yaml
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add shorebird.yaml pubspec.yaml
+          git commit -m "Shorebird: add shorebird.yaml"
+          git push origin HEAD:main
+
+      - name: Release - build the APK
+        if: env.JOB == 'release'
+        run: |
+          flutter --version || true
+          shorebird release android --artifact=apk --flutter-version=3.29.3 --no-confirm
+
+      - name: Patch - send the update
+        if: env.JOB == 'patch'
+        run: shorebird patch android --release-version=latest --allow-asset-diffs --no-confirm
+
+      - name: Keep the APK
+        if: env.JOB == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Taskly-shorebird-apk
+          path: build/app/outputs/flutter-apk/*.apk
