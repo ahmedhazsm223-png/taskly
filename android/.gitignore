@@ -1,8 +1,8 @@
-gradle-wrapper.jar
+# gradle-wrapper.jar (kept: CI and Shorebird need it)
 /.gradle
 /captures/
-/gradlew
-/gradlew.bat
+# /gradlew (kept)
+# /gradlew.bat (kept)
 /local.properties
 GeneratedPluginRegistrant.java
 .cxx/
