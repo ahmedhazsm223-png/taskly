@@ -654,7 +654,7 @@ class AppStrings {
   String get updMustSub => _t('This version is too old to keep working well.',
       'هذا الإصدار قديم ولن يعمل بشكل جيد.');
   String updVersion(String v) => _t('You have version $v', 'لديك الإصدار $v');
-  String get updLatest => _t("You're up to date", 'لديك أحدث إصدار');
+  String get updLatest => _t("You're up to date ⚡", 'لديك أحدث إصدار ⚡');
   String get updLatestSub => _t('Small fixes arrive by themselves when you open the app.',
       'الإصلاحات الصغيرة تصل تلقائيًا عند فتح التطبيق.');
   String get updChecking => _t('Checking…', 'جارٍ التحقق…');
