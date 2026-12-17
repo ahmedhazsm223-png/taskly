@@ -34,6 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: Check the 2 secrets
+        run: |
+          ok=1
+          if [ -z "$SHOREBIRD_TOKEN" ]; then echo "::error::Secret SHOREBIRD_TOKEN is missing (Settings > Secrets > Actions)"; ok=0; else echo "SHOREBIRD_TOKEN: found (${#SHOREBIRD_TOKEN} characters)"; fi
+          if [ -z "${{ secrets.ANDROID_DEBUG_KEYSTORE }}" ]; then echo "::error::Secret ANDROID_DEBUG_KEYSTORE is missing"; ok=0; else echo "ANDROID_DEBUG_KEYSTORE: found"; fi
+          [ $ok = 1 ]
+
       - uses: actions/checkout@v4
         with:
           ref: main
