@@ -96,6 +96,7 @@ flutter:
   assets:
     - assets/
     - assets/emoji/
+    - shorebird.yaml
   #   - images/a_dot_ham.jpeg
 
   # Handwritten fonts for the developer's signature (SIL Open Font
