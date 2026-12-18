@@ -22,6 +22,9 @@ class CodePush extends ChangeNotifier {
   /// A newer patch is downloaded: restart to use it.
   bool ready = false;
 
+  /// The number of the downloaded patch waiting for a restart.
+  int? next;
+
   bool checking = false;
 
   /// Looks for a new patch and downloads it. Returns true when one is
@@ -38,6 +41,7 @@ class CodePush extends ChangeNotifier {
         status = await _updater.checkForUpdate();
       }
       ready = status == UpdateStatus.restartRequired;
+      next = ready ? (await _updater.readNextPatch())?.number : null;
     } catch (e) {
       debugPrint('Shorebird: $e');
     } finally {

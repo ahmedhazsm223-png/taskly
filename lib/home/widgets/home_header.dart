@@ -19,7 +19,6 @@ class HomeHeader extends StatelessWidget {
     required this.searching,
     required this.onSearch,
     required this.onCalendar,
-    required this.onStats,
     required this.onSettings,
     this.name = '',
   });
@@ -31,7 +30,6 @@ class HomeHeader extends StatelessWidget {
   final bool searching;
   final VoidCallback onSearch;
   final VoidCallback onCalendar;
-  final VoidCallback onStats;
   final VoidCallback onSettings;
 
   static const double _bar = 68;
@@ -52,9 +50,9 @@ class HomeHeader extends StatelessWidget {
     TextStyle bold() =>
         TextStyle(color: p.textPrimary, fontWeight: FontWeight.w600);
 
-    // 5 round buttons: a bit smaller so "Taskly" still fits beside them.
-    const size = 40.0;
-    const gap = SizedBox(width: 8);
+    // 4 round buttons (Statistics is in Settings → Tools).
+    const size = 42.0;
+    const gap = SizedBox(width: 10);
     final buttons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -75,17 +73,19 @@ class HomeHeader extends StatelessWidget {
             label: tr.calendar,
             onTap: onCalendar),
         gap,
-        CircleButton(
-            size: size,
-            icon: CupertinoIcons.chart_bar,
-            label: tr.statistics,
-            onTap: onStats),
-        gap,
-        CircleButton(
-            size: size,
-            icon: CupertinoIcons.gear,
-            label: tr.settings,
-            onTap: onSettings),
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleButton(
+                size: size,
+                icon: CupertinoIcons.gear,
+                label: tr.settings,
+                onTap: onSettings),
+            // A new update is waiting: red dot on the gear.
+            const PositionedDirectional(
+                top: 0, end: 0, child: UpdateDot(size: 12)),
+          ],
+        ),
       ],
     );
 

@@ -9,6 +9,8 @@ import 'package:to_do_task/core/theme/app_colors.dart';
 import 'package:to_do_task/core/update/app_update.dart';
 import 'package:to_do_task/core/update/code_push.dart';
 import 'package:to_do_task/core/update/inbox.dart';
+import 'package:to_do_task/core/update/update_badge.dart';
+import 'package:to_do_task/core/notifications/app_local_notifications.dart';
 import 'package:to_do_task/home/widgets/app_snack_bar.dart';
 import 'package:to_do_task/core/widgets/app_sheet.dart';
 
@@ -30,8 +32,9 @@ Future<void> checkForUpdateOnStart(BuildContext context) async {
   }
 }
 
-/// The bell on the home screen: your messages. A pulsing red dot with the
-/// number of unread messages.
+/// The bell on the home screen: your messages. With unread messages it
+/// turns into a glowing purple-blue button that rings now and then, with
+/// a red badge showing how many.
 class NewsBell extends StatefulWidget {
   const NewsBell({super.key, this.size = 44});
 
@@ -44,8 +47,11 @@ class NewsBell extends StatefulWidget {
 class _NewsBellState extends State<NewsBell>
     with SingleTickerProviderStateMixin {
   late final _pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1400))
+      vsync: this, duration: const Duration(milliseconds: 2200))
     ..repeat();
+
+  static const _from = Color(0xFF7B61FF);
+  static const _to = Color(0xFF4FACFE);
 
   @override
   void dispose() {
@@ -53,110 +59,170 @@ class _NewsBellState extends State<NewsBell>
     super.dispose();
   }
 
+  /// A swing that slows down, like a real bell (first 40% of each round).
+  double _swing(double t) {
+    if (t > 0.4) return 0;
+    final k = t / 0.4;
+    return math.sin(k * 5 * math.pi) * 0.32 * (1 - k);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final tr = context.tr;
+    final size = widget.size;
     return ListenableBuilder(
       listenable: Inbox.instance,
       builder: (context, _) {
         final unread = Inbox.instance.unread;
         final dot = unread > 0;
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Semantics(
-              button: true,
-              label: tr.inboxTitle,
-              child: Container(
-                width: widget.size,
-                height: widget.size,
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  shape: BoxShape.circle,
-                  boxShadow: p.shadow,
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      showInboxSheet(context);
-                    },
-                    // The bell rings a little while there is news.
-                    child: AnimatedBuilder(
-                      animation: _pulse,
-                      builder: (_, child) => Transform.rotate(
-                        angle: dot && _pulse.value < 0.3
-                            ? math.sin(_pulse.value / 0.3 * 4 * math.pi) * 0.22
-                            : 0,
-                        alignment: Alignment.topCenter,
-                        child: child,
+        return Semantics(
+          button: true,
+          label: tr.inboxTitle,
+          child: GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              showInboxSheet(context);
+            },
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (context, _) {
+                final t = _pulse.value;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    // Soft glow that breathes while there is news.
+                    if (dot)
+                      Container(
+                        width: size + 10 * math.sin(t * math.pi),
+                        height: size + 10 * math.sin(t * math.pi),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _from.withValues(
+                              alpha: 0.22 * (1 - math.sin(t * math.pi) * 0.5)),
+                        ),
                       ),
-                      child: Icon(
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 450),
+                      curve: Curves.easeOutCubic,
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: dot ? null : p.surface,
+                        gradient: dot
+                            ? const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [_from, _to],
+                              )
+                            : null,
+                        boxShadow: dot
+                            ? [
+                                BoxShadow(
+                                  color: _from.withValues(alpha: 0.45),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 5),
+                                ),
+                              ]
+                            : p.shadow,
+                      ),
+                      child: Transform.rotate(
+                        angle: dot ? _swing(t) : 0,
+                        alignment: const Alignment(0, -0.6),
+                        child: Icon(
                           dot ? CupertinoIcons.bell_fill : CupertinoIcons.bell,
-                          color: p.textPrimary,
-                          size: 20),
+                          color: dot ? Colors.white : p.textPrimary,
+                          size: size * 0.46,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-            PositionedDirectional(
-              top: -3,
-              end: -3,
-              child: IgnorePointer(
-                child: AnimatedScale(
-                  scale: dot ? 1 : 0,
-                  duration: const Duration(milliseconds: 400),
-                  curve: Curves.elasticOut,
-                  child: AnimatedBuilder(
-                    animation: _pulse,
-                    builder: (_, child) => Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: [
-                        // Soft red ring that grows and fades.
-                        Container(
-                          width: 18 + 12 * _pulse.value,
-                          height: 18 + 12 * _pulse.value,
+                    // Red badge with the number of unread messages.
+                    PositionedDirectional(
+                      top: -4,
+                      end: -4,
+                      child: AnimatedScale(
+                        scale: dot ? 1 : 0,
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.elasticOut,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                              minWidth: 19, minHeight: 19),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFFFF3B30)
-                                .withValues(alpha: 0.3 * (1 - _pulse.value)),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFFFF6B6B), Color(0xFFFF2D55)],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: p.background, width: 2),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFFFF2D55)
+                                    .withValues(alpha: 0.5),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            unread > 9 ? '9+' : '$unread',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                height: 1.1,
+                                fontWeight: FontWeight.w800),
                           ),
                         ),
-                        child!,
-                      ],
-                    ),
-                    child: Container(
-                      constraints:
-                          const BoxConstraints(minWidth: 18, minHeight: 18),
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF3B30),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: p.background, width: 2),
-                      ),
-                      child: Text(
-                        unread > 9 ? '9+' : '$unread',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            height: 1.1,
-                            fontWeight: FontWeight.w800),
                       ),
                     ),
-                  ),
-                ),
-              ),
+                  ],
+                );
+              },
             ),
-          ],
+          ),
         );
       },
+    );
+  }
+}
+
+/// Small red dot for a new update (on the gear and on "App updates").
+/// It pops in and pulses softly; gone once "App updates" was opened.
+class UpdateDot extends StatelessWidget {
+  const UpdateDot({super.key, this.size = 12});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return IgnorePointer(
+      child: ListenableBuilder(
+        listenable: UpdateBadge.instance,
+        builder: (context, _) => AnimatedScale(
+          scale: UpdateBadge.instance.show ? 1 : 0,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.elasticOut,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF3B30),
+              shape: BoxShape.circle,
+              border: Border.all(color: p.surface, width: 2),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFF3B30).withValues(alpha: 0.55),
+                  blurRadius: 6,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -165,6 +231,8 @@ class _NewsBellState extends State<NewsBell>
 /// them read; read messages are removed one day later.
 Future<void> showInboxSheet(BuildContext context) async {
   FocusManager.instance.primaryFocus?.unfocus();
+  // Remove the phone notification (and the dot on the app icon).
+  AppLocalNotifications.instance.cancel(Inbox.notificationId);
   // A new message appears in the open sheet as soon as it arrives.
   AppUpdate.instance.check(now: true);
   await showAppSheet<void>(context, builder: (_) => const _InboxSheet());
@@ -355,6 +423,8 @@ class _MessageCard extends StatelessWidget {
 /// Settings → Tools → App updates (also opened by itself on start).
 Future<void> showUpdateSheet(BuildContext context, {bool checkNow = false}) {
   FocusManager.instance.primaryFocus?.unfocus();
+  // Looked at: no more red dot for this update.
+  UpdateBadge.instance.seen();
   final must = AppUpdate.instance.mustUpdate;
   return showAppSheet<void>(
     context,

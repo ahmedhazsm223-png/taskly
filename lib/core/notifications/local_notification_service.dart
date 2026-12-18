@@ -50,11 +50,12 @@ abstract interface class LocalNotificationService {
   /// Returns true if notifications are allowed.
   Future<bool> requestPermission();
 
-  /// Show a notification immediately.
+  /// Show a notification immediately. [payload] comes back in [taps].
   Future<void> showNow({
     required int id,
     required String title,
     required String body,
+    String? payload,
   });
 
   /// Show a notification at [dateTime]. Ignored if the time is in the past.

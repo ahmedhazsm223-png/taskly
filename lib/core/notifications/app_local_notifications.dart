@@ -305,10 +305,11 @@ class AppLocalNotifications implements LocalNotificationService {
     required int id,
     required String title,
     required String body,
+    String? payload,
   }) async {
     if (!_isReady) return;
     await requestPermission();
-    await _plugin.show(id, title, body, _detailsWith());
+    await _plugin.show(id, title, body, _detailsWith(), payload: payload);
   }
 
   @override

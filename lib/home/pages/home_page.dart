@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:async';
 import 'package:to_do_task/core/update/app_update.dart';
+import 'package:to_do_task/core/update/code_push.dart';
+import 'package:to_do_task/core/update/inbox.dart';
 import 'package:to_do_task/core/cloud/cloud_sync.dart';
 import 'package:to_do_task/home/widgets/update_sheet.dart';
 
@@ -25,7 +27,6 @@ import 'package:to_do_task/home/pages/calendar_page.dart';
 import 'package:to_do_task/home/pages/focus_page.dart';
 import 'package:to_do_task/home/pages/wins_page.dart';
 import 'package:to_do_task/home/widgets/home_extras.dart';
-import 'package:to_do_task/home/pages/stats_page.dart';
 import 'package:to_do_task/home/widgets/app_snack_bar.dart';
 import 'package:to_do_task/home/widgets/celebration_dialog.dart';
 import 'package:to_do_task/home/widgets/empty_state.dart';
@@ -81,6 +82,9 @@ class _HomePageBodyState extends State<HomePageBody>
     // Cloud save: uploads a few seconds after each change (when on).
     _cloudCubit = cubit;
     CloudSync.instance.attach(_cloudCubit);
+    // A new message: also a phone notification, which puts a dot on
+    // Taskly's app icon until the messages are opened.
+    Inbox.instance.onNew = _notifyMessage;
     // "New update ready" / your message from Remote Config.
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) checkForUpdateOnStart(context);
@@ -89,13 +93,28 @@ class _HomePageBodyState extends State<HomePageBody>
 
   late final AddTaskCubit _cloudCubit;
 
+  static const _inboxPayload = 'inbox';
+
+  void _notifyMessage(InboxMessage message) {
+    if (!mounted) return;
+    final tr = context.tr;
+    AppLocalNotifications.instance.showNow(
+      id: Inbox.notificationId,
+      title: tr.updNote,
+      body: message.text(tr.isAr),
+      payload: _inboxPayload,
+    );
+  }
+
   /// Back on screen: tasks may have been finished from the home screen
   /// widget or a notification while away, and it may be a new day.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // Back on the home screen: get new messages from Remote Config now.
+    // Back on the home screen: get new messages from Remote Config now,
+    // and download a new patch (the gear then shows a red dot).
     AppUpdate.instance.check(now: true);
+    CodePush.instance.check();
     SharedPrefHelper.reload().then((_) {
       if (mounted) cubit.loadTasks();
     });
@@ -104,6 +123,12 @@ class _HomePageBodyState extends State<HomePageBody>
   /// An alarm task's notification opened the app: show the alarm screen.
   void _onNotificationTap(NotificationTap? tap) {
     if (tap == null || !mounted) return;
+    // "Message from Taskly" notification: open the messages.
+    if (tap.payload == _inboxPayload) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      showInboxSheet(context);
+      return;
+    }
     // "📞 Call Dr. Ahmed" button on a reminder: stop it and open the action.
     if (tap.actionId == AppLocalNotifications.openAction) {
       final found = cubit.fromPayload(tap.payload);
@@ -159,6 +184,7 @@ class _HomePageBodyState extends State<HomePageBody>
     WidgetsBinding.instance.removeObserver(this);
     _widgetClicks?.cancel();
     _notificationTaps?.cancel();
+    if (Inbox.instance.onNew == _notifyMessage) Inbox.instance.onNew = null;
     CloudSync.instance.detach(_cloudCubit);
     controller.dispose();
     searchController.dispose();
@@ -277,12 +303,6 @@ class _HomePageBodyState extends State<HomePageBody>
     await Navigator.push(context, WinsPage.route(cubit));
   }
 
-  Future<void> openStats() async {
-    hideKeyboard();
-    await Navigator.push(context, StatsPage.route(cubit));
-    hideKeyboard();
-  }
-
   Future<void> openSettings() async {
     hideKeyboard();
     await showSettingsSheet(context, tasks: cubit);
@@ -321,7 +341,6 @@ class _HomePageBodyState extends State<HomePageBody>
                       searching: searching,
                       onSearch: toggleSearch,
                       onCalendar: openCalendar,
-                      onStats: openStats,
                       onSettings: openSettings,
                     ),
                     SliverToBoxAdapter(

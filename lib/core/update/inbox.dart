@@ -101,16 +101,24 @@ class Inbox extends ChangeNotifier {
     if (_items.length != before) _save();
   }
 
+  /// Id of the phone notification that shows a new message (it also puts
+  /// the dot on Taskly's app icon).
+  static const notificationId = 777001;
+
+  /// Called for each new message (the home screen shows a notification).
+  void Function(InboxMessage message)? onNew;
+
   /// A message from Remote Config. New text → new unread message.
   void receive(String en, String ar) {
     if (en.isEmpty && ar.isEmpty) return;
     final id = md5.convert(utf8.encode('$en|$ar')).toString();
     if (_seen.contains(id)) return;
     _seen.add(id);
-    _items.insert(
-        0, InboxMessage(id: id, en: en, ar: ar, at: DateTime.now()));
+    final message = InboxMessage(id: id, en: en, ar: ar, at: DateTime.now());
+    _items.insert(0, message);
     _save();
     notifyListeners();
+    onNew?.call(message);
   }
 
   /// Marks one message (or all, when [id] is null) as read.

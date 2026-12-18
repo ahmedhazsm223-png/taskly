@@ -10,6 +10,7 @@ import 'package:to_do_task/core/settings/settings_cubit.dart';
 import 'package:to_do_task/core/theme/app_colors.dart';
 import 'package:to_do_task/core/widgets/signature.dart';
 import 'package:to_do_task/home/pages/archive_page.dart';
+import 'package:to_do_task/home/pages/stats_page.dart';
 import 'package:to_do_task/home/widgets/app_icon_sheet.dart';
 import 'package:to_do_task/home/widgets/app_lock_sheet.dart';
 import 'package:to_do_task/home/widgets/backup_sheet.dart';
@@ -453,6 +454,11 @@ class ToolGrid extends StatelessWidget {
         },
       ),
       (
+        image: '📊',
+        label: tr.statistics,
+        onTap: () => open(() => StatsPage.route(tasks)),
+      ),
+      (
         image: 't_goal',
         label: tasks.dailyGoal == 0
             ? tr.dailyGoal
@@ -558,8 +564,26 @@ class _ToolTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
-              Image.asset('assets/emoji/${item.image}.png',
-                  width: 32, height: 32, cacheWidth: 96),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // 't_…' = a 3D picture in assets/emoji; else an emoji.
+                  if (item.image.startsWith('t_'))
+                    Image.asset('assets/emoji/${item.image}.png',
+                        width: 32, height: 32, cacheWidth: 96)
+                  else
+                    SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: Center(
+                          child: Text(item.image,
+                              style: const TextStyle(fontSize: 25))),
+                    ),
+                  if (item.image == 't_update')
+                    const PositionedDirectional(
+                        top: -3, end: -3, child: UpdateDot(size: 11)),
+                ],
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
