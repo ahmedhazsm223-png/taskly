@@ -94,8 +94,8 @@ class _HomePageBodyState extends State<HomePageBody>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    // New message or update from Remote Config? (at most once an hour)
-    AppUpdate.instance.check();
+    // Back on the home screen: get new messages from Remote Config now.
+    AppUpdate.instance.check(now: true);
     SharedPrefHelper.reload().then((_) {
       if (mounted) cubit.loadTasks();
     });

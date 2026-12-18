@@ -16,7 +16,7 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 /// opens by itself) and Shorebird (downloads a patch, then offers Restart).
 Future<void> checkForUpdateOnStart(BuildContext context) async {
   final up = AppUpdate.instance;
-  final ok = await up.check();
+  final ok = await up.check(now: true);
   if (!context.mounted) return;
   if (ok && up.shouldAsk) {
     await showUpdateSheet(context);
@@ -165,6 +165,8 @@ class _NewsBellState extends State<NewsBell>
 /// them read; read messages are removed one day later.
 Future<void> showInboxSheet(BuildContext context) async {
   FocusManager.instance.primaryFocus?.unfocus();
+  // A new message appears in the open sheet as soon as it arrives.
+  AppUpdate.instance.check(now: true);
   await showAppSheet<void>(context, builder: (_) => const _InboxSheet());
   await Inbox.instance.markRead();
   // Look for newer messages in the background for next time.

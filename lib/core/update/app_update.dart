@@ -56,6 +56,20 @@ class AppUpdate extends ChangeNotifier {
   Future<bool> check({bool now = false}) async {
     _info ??= await PackageInfo.fromPlatform();
     if (!AppFirebase.instance.isReady) return false;
+    // Opening the app, coming back and opening the bell can happen within
+    // seconds: one request is enough for all of them.
+    final last = _lastFetch;
+    if (_busy != null) return _busy!;
+    if (now && last != null && DateTime.now().difference(last).inSeconds < 15) {
+      return true;
+    }
+    return _busy = _fetch(now).whenComplete(() => _busy = null);
+  }
+
+  Future<bool>? _busy;
+  DateTime? _lastFetch;
+
+  Future<bool> _fetch(bool now) async {
     try {
       final rc = FirebaseRemoteConfig.instance;
       await rc.setConfigSettings(RemoteConfigSettings(
@@ -73,6 +87,7 @@ class AppUpdate extends ChangeNotifier {
         'announcement_ar': '',
       });
       await rc.fetchAndActivate();
+      _lastFetch = DateTime.now();
       _read(rc);
       _listen(rc);
       notifyListeners();
