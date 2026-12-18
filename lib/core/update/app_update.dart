@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -49,7 +51,7 @@ class AppUpdate extends ChangeNotifier {
       ? _url
       : 'https://play.google.com/store/apps/details?id=${_info?.packageName ?? ''}';
 
-  /// Asks Firebase for the newest values (at most once an hour, unless
+  /// Asks Firebase for the newest values (at most every 5 minutes, unless
   /// [now]). Returns false when it can't (no internet…).
   Future<bool> check({bool now = false}) async {
     _info ??= await PackageInfo.fromPlatform();
@@ -59,7 +61,7 @@ class AppUpdate extends ChangeNotifier {
       await rc.setConfigSettings(RemoteConfigSettings(
         fetchTimeout: const Duration(seconds: 10),
         minimumFetchInterval:
-            now || kDebugMode ? Duration.zero : const Duration(hours: 1),
+            now || kDebugMode ? Duration.zero : const Duration(minutes: 5),
       ));
       await rc.setDefaults(const {
         'latest_build': 0,
@@ -71,20 +73,41 @@ class AppUpdate extends ChangeNotifier {
         'announcement_ar': '',
       });
       await rc.fetchAndActivate();
-      _latest = rc.getInt('latest_build');
-      _min = rc.getInt('min_build');
-      _url = rc.getString('update_url').trim();
-      _notesEn = rc.getString('update_notes_en').trim();
-      _notesAr = rc.getString('update_notes_ar').trim();
-      _noteEn = rc.getString('announcement_en').trim();
-      _noteAr = rc.getString('announcement_ar').trim();
-      Inbox.instance.receive(_noteEn, _noteAr);
+      _read(rc);
+      _listen(rc);
       notifyListeners();
       return true;
     } catch (e) {
       debugPrint('Update check: $e');
       return false;
     }
+  }
+
+  void _read(FirebaseRemoteConfig rc) {
+    _latest = rc.getInt('latest_build');
+    _min = rc.getInt('min_build');
+    _url = rc.getString('update_url').trim();
+    _notesEn = rc.getString('update_notes_en').trim();
+    _notesAr = rc.getString('update_notes_ar').trim();
+    _noteEn = rc.getString('announcement_en').trim();
+    _noteAr = rc.getString('announcement_ar').trim();
+    Inbox.instance.receive(_noteEn, _noteAr);
+  }
+
+  StreamSubscription<RemoteConfigUpdate>? _live;
+
+  /// Real-time: Firebase tells the open app as soon as you press Publish,
+  /// so a new message reaches the bell in seconds (no button needed).
+  void _listen(FirebaseRemoteConfig rc) {
+    _live ??= rc.onConfigUpdated.listen((_) async {
+      try {
+        await rc.activate();
+        _read(rc);
+        notifyListeners();
+      } catch (e) {
+        debugPrint('Live config: $e');
+      }
+    }, onError: (Object e) => debugPrint('Live config: $e'));
   }
 
   /// Builds that are too old must update: the sheet opens by itself.
