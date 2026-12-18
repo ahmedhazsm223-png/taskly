@@ -78,7 +78,7 @@ class _HomePageBodyState extends State<HomePageBody>
     _widgetClicks = homeWidget.clicks.listen(_onWidgetLink);
     // A tapped reminder (or a ringing alarm) opens the app.
     final notifications = AppLocalNotifications.instance;
-    notifications.launchPayload().then(_onNotificationTap);
+    notifications.launchPayload().then(_onLaunchTap);
     _notificationTaps = notifications.taps.listen(_onNotificationTap);
     // Cloud save: uploads a few seconds after each change (when on).
     _cloudCubit = cubit;
@@ -120,6 +120,28 @@ class _HomePageBodyState extends State<HomePageBody>
     SharedPrefHelper.reload().then((_) {
       if (mounted) cubit.loadTasks();
     });
+  }
+
+  static const _lastLaunchKey = 'last_launch_tap';
+
+  /// The notification that started Taskly. Android can start Taskly again
+  /// later with that same old tap (after it closed the app in the
+  /// background): run it only once, so an old "Open Calculator" doesn't
+  /// open the app again by itself.
+  void _onLaunchTap(NotificationTap? tap) {
+    if (tap == null) return;
+    final prefs = SharedPrefHelper.instance;
+    final key = '${tap.id}|${tap.actionId}|${tap.payload}';
+    final last = prefs.getString(_lastLaunchKey) ?? '';
+    final sep = last.lastIndexOf('@');
+    if (sep > 0 && last.substring(0, sep) == key) {
+      final at = int.tryParse(last.substring(sep + 1)) ?? 0;
+      final age = DateTime.now().millisecondsSinceEpoch - at;
+      if (age < const Duration(hours: 3).inMilliseconds) return;
+    }
+    prefs.setString(
+        _lastLaunchKey, '$key@${DateTime.now().millisecondsSinceEpoch}');
+    _onNotificationTap(tap);
   }
 
   /// An alarm task's notification opened the app: show the alarm screen.
