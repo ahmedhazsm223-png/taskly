@@ -17,6 +17,7 @@ import 'package:to_do_task/core/update/inbox.dart';
 ///     update_notes_en   what's new (English)
 ///     update_notes_ar   what's new (Arabic)
 ///     announcement_en / announcement_ar   a short message on the home screen
+///     patch_notes_en / patch_notes_ar     what's new in the latest patch
 ///
 /// Small Dart fixes reach users directly with Shorebird (code push);
 /// this message is for bigger updates that need a new version.
@@ -34,6 +35,8 @@ class AppUpdate extends ChangeNotifier {
   String _notesEn = '';
   String _notesAr = '';
   String _noteEn = '';
+  String _patchEn = '';
+  String _patchAr = '';
   String _noteAr = '';
 
   String get version => _info?.version ?? AppFirebase.appVersion;
@@ -44,6 +47,10 @@ class AppUpdate extends ChangeNotifier {
 
   bool get hasUpdate => _latest > build;
   bool get mustUpdate => _min > build;
+
+  /// "What's new" for a Shorebird patch (Remote Config patch_notes_en/ar).
+  String patchNotes(bool ar) =>
+      ar ? (_patchAr.isEmpty ? _patchEn : _patchAr) : _patchEn;
 
   String notes(bool ar) => ar ? (_notesAr.isEmpty ? _notesEn : _notesAr) : _notesEn;
 
@@ -85,6 +92,8 @@ class AppUpdate extends ChangeNotifier {
         'update_notes_ar': '',
         'announcement_en': '',
         'announcement_ar': '',
+        'patch_notes_en': '',
+        'patch_notes_ar': '',
       });
       await rc.fetchAndActivate();
       _lastFetch = DateTime.now();
@@ -106,6 +115,8 @@ class AppUpdate extends ChangeNotifier {
     _notesAr = rc.getString('update_notes_ar').trim();
     _noteEn = rc.getString('announcement_en').trim();
     _noteAr = rc.getString('announcement_ar').trim();
+    _patchEn = rc.getString('patch_notes_en').trim();
+    _patchAr = rc.getString('patch_notes_ar').trim();
     Inbox.instance.receive(_noteEn, _noteAr);
   }
 

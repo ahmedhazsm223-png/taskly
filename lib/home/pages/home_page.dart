@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'dart:async';
 import 'package:to_do_task/core/update/app_update.dart';
-import 'package:to_do_task/core/update/code_push.dart';
 import 'package:to_do_task/core/update/inbox.dart';
 import 'package:to_do_task/core/security/app_lock.dart';
 import 'package:to_do_task/core/cloud/cloud_sync.dart';
@@ -116,7 +115,7 @@ class _HomePageBodyState extends State<HomePageBody>
     // Back on the home screen: get new messages from Remote Config now,
     // and download a new patch (the gear then shows a red dot).
     AppUpdate.instance.check(now: true);
-    CodePush.instance.check();
+    checkForPatch(context);
     SharedPrefHelper.reload().then((_) {
       if (mounted) cubit.loadTasks();
     });
@@ -147,6 +146,12 @@ class _HomePageBodyState extends State<HomePageBody>
   /// An alarm task's notification opened the app: show the alarm screen.
   void _onNotificationTap(NotificationTap? tap) {
     if (tap == null || !mounted) return;
+    // "Update downloaded ✨" notification: open App updates.
+    if (tap.payload == updatePayload) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      showUpdateSheet(context);
+      return;
+    }
     // "Message from Taskly" notification: open the messages.
     if (tap.payload == _inboxPayload) {
       Navigator.of(context).popUntil((r) => r.isFirst);

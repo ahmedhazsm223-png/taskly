@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:to_do_task/core/l10n/app_strings.dart';
 import 'package:to_do_task/core/launcher/app_launcher.dart';
 import 'package:to_do_task/core/theme/app_colors.dart';
+import 'package:to_do_task/core/cache/shared_pref_helper.dart';
 import 'package:to_do_task/core/update/app_update.dart';
 import 'package:to_do_task/core/update/code_push.dart';
 import 'package:to_do_task/core/update/inbox.dart';
@@ -24,11 +25,37 @@ Future<void> checkForUpdateOnStart(BuildContext context) async {
     await showUpdateSheet(context);
     return;
   }
-  final ready = await CodePush.instance.check();
-  if (ready && context.mounted) {
-    final tr = context.tr;
+  await checkForPatch(context, snack: true);
+}
+
+/// Id of the "Update downloaded ✨" phone notification.
+const updateNotificationId = 777002;
+
+/// Payload of that notification: tapping it opens "App updates".
+const updatePayload = 'updates';
+
+/// Downloads a new Shorebird patch. When one is ready: a phone
+/// notification (once per patch) and, with [snack], a bar with Restart.
+Future<void> checkForPatch(BuildContext context, {bool snack = false}) async {
+  final cp = CodePush.instance;
+  final ready = await cp.check();
+  if (!ready || !context.mounted) return;
+  final tr = context.tr;
+  final next = cp.next ?? 0;
+  final prefs = SharedPrefHelper.instance;
+  if (next > (prefs.getInt('upd_notified_patch') ?? 0)) {
+    await prefs.setInt('upd_notified_patch', next);
+    final notes = AppUpdate.instance.patchNotes(tr.isAr);
+    AppLocalNotifications.instance.showNow(
+      id: updateNotificationId,
+      title: tr.updPatchReady,
+      body: notes.isNotEmpty ? notes : tr.updPatchSub,
+      payload: updatePayload,
+    );
+  }
+  if (snack && context.mounted) {
     showAppSnackBar(context, tr.updPatchReady,
-        actionLabel: tr.updRestart, onAction: CodePush.instance.restart);
+        actionLabel: tr.updRestart, onAction: cp.restart);
   }
 }
 
@@ -423,8 +450,9 @@ class _MessageCard extends StatelessWidget {
 /// Settings → Tools → App updates (also opened by itself on start).
 Future<void> showUpdateSheet(BuildContext context, {bool checkNow = false}) {
   FocusManager.instance.primaryFocus?.unfocus();
-  // Looked at: no more red dot for this update.
+  // Looked at: no more red dot (or notification) for this update.
   UpdateBadge.instance.seen();
+  AppLocalNotifications.instance.cancel(updateNotificationId);
   final must = AppUpdate.instance.mustUpdate;
   return showAppSheet<void>(
     context,
@@ -487,7 +515,7 @@ class _UpdateSheetState extends State<_UpdateSheet>
     final ar = Localizations.localeOf(context).languageCode == 'ar';
     final patch = CodePush.instance.ready && !_checking;
     final has = _up.hasUpdate && !_checking && !patch;
-    final notes = _up.notes(ar);
+    final notes = patch ? _up.patchNotes(ar) : _up.notes(ar);
     final accent = has ? const Color(0xFFFF9F0A) : const Color(0xFF30D158);
 
     final title = _checking
@@ -629,7 +657,7 @@ class _UpdateSheetState extends State<_UpdateSheet>
               style: TextStyle(color: p.textSecondary, height: 1.4),
             ),
           ),
-          if (has && notes.isNotEmpty) ...[
+          if ((has || patch) && notes.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
               width: double.infinity,
