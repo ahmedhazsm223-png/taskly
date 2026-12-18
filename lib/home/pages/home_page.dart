@@ -103,6 +103,7 @@ class _HomePageBodyState extends State<HomePageBody>
       title: tr.updNote,
       body: message.text(tr.isAr),
       payload: _inboxPayload,
+      number: Inbox.instance.unread,
     );
   }
 

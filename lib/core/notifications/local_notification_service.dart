@@ -50,12 +50,14 @@ abstract interface class LocalNotificationService {
   /// Returns true if notifications are allowed.
   Future<bool> requestPermission();
 
-  /// Show a notification immediately. [payload] comes back in [taps].
+  /// Show a message notification now (no buttons). [payload] comes back
+  /// in [taps]; [number] is the count for the app icon badge.
   Future<void> showNow({
     required int id,
     required String title,
     required String body,
     String? payload,
+    int number = 1,
   });
 
   /// Show a notification at [dateTime]. Ignored if the time is in the past.

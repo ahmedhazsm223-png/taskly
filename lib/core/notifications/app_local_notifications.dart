@@ -115,6 +115,30 @@ class AppLocalNotifications implements LocalNotificationService {
       NotificationTap(id: r.id ?? 0, payload: r.payload, actionId: r.actionId);
 
   /// A normal notification: the phone's notification sound.
+  /// A plain message (no Done / snooze buttons); [number] is the count the
+  /// app icon badge can show.
+  NotificationDetails _messageDetails(int number) => NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          'Reminders',
+          channelDescription: 'Task reminders',
+          importance: Importance.high,
+          priority: Priority.high,
+          category: AndroidNotificationCategory.message,
+          visibility: NotificationVisibility.public,
+          icon: 'ic_notification',
+          color: const Color(0xFF7B61FF),
+          largeIcon: const DrawableResourceAndroidBitmap('notification_large'),
+          number: number,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentSound: true,
+          presentBadge: true,
+          badgeNumber: number,
+        ),
+      );
+
   NotificationDetails _detailsWith([String? openLabel]) => NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
@@ -306,10 +330,12 @@ class AppLocalNotifications implements LocalNotificationService {
     required String title,
     required String body,
     String? payload,
+    int number = 1,
   }) async {
     if (!_isReady) return;
     await requestPermission();
-    await _plugin.show(id, title, body, _detailsWith(), payload: payload);
+    await _plugin.show(id, title, body, _messageDetails(number),
+        payload: payload);
   }
 
   @override

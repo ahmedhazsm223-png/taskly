@@ -79,6 +79,7 @@ class FakeNotifications implements LocalNotificationService {
     required String title,
     required String body,
     String? payload,
+    int number = 1,
   }) async {}
   @override
   Future<void> schedule({
