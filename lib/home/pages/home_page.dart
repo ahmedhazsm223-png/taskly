@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:to_do_task/core/update/app_update.dart';
 import 'package:to_do_task/core/update/code_push.dart';
 import 'package:to_do_task/core/update/inbox.dart';
+import 'package:to_do_task/core/security/app_lock.dart';
 import 'package:to_do_task/core/cloud/cloud_sync.dart';
 import 'package:to_do_task/home/widgets/update_sheet.dart';
 
@@ -137,6 +138,14 @@ class _HomePageBodyState extends State<HomePageBody>
       if (found != null && action != null) {
         cubit.stopAlarm(found.task.id, tap.id);
         runTaskAction(context, action);
+        // No password for this: close Taskly's fingerprint prompt so it
+        // doesn't cover the app that just opened (it can start a moment
+        // later, so once more after a short wait).
+        AppLock.instance.cancelPrompt();
+        Future.delayed(const Duration(milliseconds: 700),
+            AppLock.instance.cancelPrompt);
+        Future.delayed(const Duration(milliseconds: 1500),
+            AppLock.instance.cancelPrompt);
       }
       return;
     }

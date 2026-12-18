@@ -170,7 +170,7 @@ class _LockScreenState extends State<LockScreen> {
     setState(() => _bio = true);
     // Wait for the screen to show, then ask right away.
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (mounted) _askBio();
+    if (mounted && _lock.mayAutoPrompt) _askBio();
   }
 
   Future<void> _askBio() async {

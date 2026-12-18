@@ -98,6 +98,22 @@ class AppLock extends ChangeNotifier {
   bool get alarmOnTop => _alarm;
   bool _alarm = false;
 
+  /// Closes the fingerprint prompt (an alarm's "open app" button just
+  /// opened another app: the prompt must not cover it).
+  /// For a few seconds the lock screen won't start the prompt by itself.
+  void cancelPrompt() {
+    _quietUntil = DateTime.now().add(const Duration(seconds: 4));
+    _auth.stopAuthentication().ignore();
+  }
+
+  DateTime? _quietUntil;
+
+  /// False right after an alarm opened another app.
+  bool get mayAutoPrompt {
+    final q = _quietUntil;
+    return q == null || DateTime.now().isAfter(q);
+  }
+
   void setAlarmOnTop(bool on) {
     if (_alarm == on) return;
     _alarm = on;
