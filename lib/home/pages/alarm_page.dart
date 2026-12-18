@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:to_do_task/core/security/app_lock.dart';
 import 'package:to_do_task/home/widgets/task_action.dart';
 import 'package:to_do_task/core/l10n/app_strings.dart';
 import 'package:to_do_task/home/models/task_model.dart';
@@ -55,10 +56,13 @@ class _AlarmPageState extends State<AlarmPage>
   void initState() {
     super.initState();
     HapticFeedback.heavyImpact();
+    // No password for a ringing alarm (or its "open app" button).
+    AppLock.instance.setAlarmOnTop(true);
   }
 
   @override
   void dispose() {
+    AppLock.instance.setAlarmOnTop(false);
     _pulse.dispose();
     super.dispose();
   }

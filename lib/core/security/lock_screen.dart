@@ -38,11 +38,28 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _lock.addListener(_onLockChange);
     if (_locked) WidgetsBinding.instance.addPostFrameCallback((_) => _block());
+  }
+
+  /// An alarm opened or closed (it can happen while building pages, so
+  /// wait for the end of the frame).
+  void _onLockChange() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {});
+      // The alarm is gone: lock Taskly again behind it.
+      if (!_lock.alarmOnTop && _locked) {
+        final r = _blocker;
+        if (r != null && !r.isActive) _blocker = null;
+        _block();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _lock.removeListener(_onLockChange);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -69,7 +86,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   /// An empty page on top that says no to "back" while locked.
   void _block() {
     final nav = widget.navigatorKey.currentState;
-    if (nav == null || _blocker != null || !_locked) return;
+    if (nav == null || _blocker != null || !_locked || _lock.alarmOnTop) return;
     final r = PageRouteBuilder<void>(
       opaque: false,
       transitionDuration: Duration.zero,
@@ -113,7 +130,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                 child: child,
               ),
             ),
-            child: _locked
+            child: _locked && !_lock.alarmOnTop
                 ? LockScreen(key: const ValueKey('lock'), onUnlock: _unlock)
                 : const SizedBox.shrink(key: ValueKey('open')),
           ),

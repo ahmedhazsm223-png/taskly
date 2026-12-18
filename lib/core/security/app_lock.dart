@@ -93,6 +93,18 @@ class AppLock extends ChangeNotifier {
     }
   }
 
+  /// A ringing alarm is on screen. It shows above the lock (no password to
+  /// stop it or to open its app); Taskly locks again when it closes.
+  bool get alarmOnTop => _alarm;
+  bool _alarm = false;
+
+  void setAlarmOnTop(bool on) {
+    if (_alarm == on) return;
+    _alarm = on;
+    if (on) _auth.stopAuthentication().ignore();
+    notifyListeners();
+  }
+
   /// Shows the phone's fingerprint prompt. True when it passed.
   Future<bool> askBiometric(String reason) async {
     try {
