@@ -311,6 +311,32 @@ class Task {
     return weekdays.isEmpty || weekdays.contains(day.weekday);
   }
 
+  /// Was this task ticked on [day]? A daily task is done or not on each
+  /// day by itself: today from [isDone], earlier days from its history.
+  bool doneOn(DateTime day) {
+    bool same(DateTime a) =>
+        a.year == day.year && a.month == day.month && a.day == day.day;
+    if (isDone && completedAt != null && same(completedAt!)) return true;
+    for (final e in log.reversed) {
+      if (!same(e.at)) continue;
+      if (e.kind == TaskEventKind.completed) return true;
+      if (e.kind == TaskEventKind.reopened) return false;
+    }
+    return false;
+  }
+
+  /// A daily task as it looks on [day] in the calendar: that day's time
+  /// and that day's done state (not today's).
+  Task viewOn(DateTime day) {
+    final d = dueDate;
+    return copyWith(
+      isDone: doneOn(day),
+      dueDate: d == null
+          ? null
+          : () => DateTime(day.year, day.month, day.day, d.hour, d.minute),
+    );
+  }
+
   /// For a repeating task: the first day on or after [from] it happens.
   DateTime nextDay(DateTime from) {
     var d = DateTime(from.year, from.month, from.day);

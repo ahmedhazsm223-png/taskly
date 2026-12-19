@@ -176,6 +176,8 @@ class AddTaskCubit extends Cubit<AddTaskState> {
 
   /// Tasks that belong to [day], timed ones first.
   List<Task> tasksOn(DateTime day) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final list = tasks.where((t) {
       if (t.everyDay) {
         // Repeating tasks show on each of their days from the day they
@@ -185,7 +187,10 @@ class AddTaskCubit extends Cubit<AddTaskState> {
         return !day.isBefore(start) && t.occursOn(day);
       }
       return sameDay(dayOf(t), day);
-    }).toList();
+    })
+        // "Done for today" ticks only today: other days show their own state.
+        .map((t) => t.everyDay && !sameDay(day, today) ? t.viewOn(day) : t)
+        .toList();
     list.sort((a, b) {
       if (a.dueDate == null || b.dueDate == null) {
         return (a.dueDate == null ? 1 : 0) - (b.dueDate == null ? 1 : 0);
@@ -1025,7 +1030,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
     final old = tasks[i];
     if (!old.isDone) _bumpHistory(DateTime.now(), 1);
     await _cancelReminders(old);
-    tasks[i] = old.copyWith(
+    tasks[i] = (old.isDone ? old : old.logged(TaskEventKind.completed)).copyWith(
       everyDay: false,
       isDone: true,
       completedAt: () => old.completedAt ?? DateTime.now(),

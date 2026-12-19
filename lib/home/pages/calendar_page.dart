@@ -273,7 +273,19 @@ class _CalendarPageState extends State<CalendarPage> {
                               key: ValueKey(t.id),
                               task: t,
                               colorPickerOpen: cubit.colorPickerTaskId == t.id,
-                              onToggle: (v) => checkTask(context, cubit, t, v),
+                              onToggle: (v) {
+                                // A daily task on another day is only a
+                                // view: ticking it would tick today.
+                                if (t.everyDay &&
+                                    !AddTaskCubit.sameDay(
+                                        _selected, DateTime.now())) {
+                                  HapticFeedback.lightImpact();
+                                  showAppSnackBar(
+                                      context, context.tr.dailyTickToday);
+                                  return;
+                                }
+                                checkTask(context, cubit, t, v);
+                              },
                               onEdit: () => _edit(t),
                               onDelete: () => _delete(t),
                               onColorButton: () =>

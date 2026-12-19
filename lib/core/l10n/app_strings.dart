@@ -178,6 +178,8 @@ class AppStrings {
       'This task repeats every day. What do you want?',
       'هذه المهمة تتكرر كل يوم. ماذا تريد؟');
   String get doneToday => _t('Done for today', 'تمت لليوم');
+  String get dailyTickToday => _t('A daily task can be ticked only on today',
+      'المهمة اليومية تُنجز في يومها فقط (اليوم)');
   String get or => _t('or', 'أو');
   String doneTodayBody(String? time) => time == null
       ? _t('It comes back fresh tomorrow', 'تعود من جديد غدًا')
