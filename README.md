@@ -80,8 +80,8 @@ android/app/src/main/kotlin/…   # widget provider, MainActivity channels
 ## 🚀 Run it
 
 ```bash
-git clone https://github.com/ahmedhazsm223-png/task.git
-cd task
+git clone https://github.com/ahmedhazsm223-png/taskly.git
+cd taskly
 flutter pub get
 flutter run
 ```
