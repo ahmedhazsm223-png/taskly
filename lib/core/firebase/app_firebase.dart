@@ -33,6 +33,7 @@ class AppFirebase {
     try {
       await Firebase.initializeApp();
       _ready = true;
+      setProp('app_version', appVersion);
       // Crashes and errors go to Crashlytics (not while developing).
       await FirebaseCrashlytics.instance
           .setCrashlyticsCollectionEnabled(!kDebugMode);
@@ -44,6 +45,23 @@ class AppFirebase {
     } catch (e) {
       debugPrint('Firebase not started: $e');
     }
+  }
+
+  /// A fact about this phone shown as a column in Analytics, e.g.
+  /// app_patch = "8". Never throws.
+  void setProp(String name, String value) {
+    if (!_ready) return;
+    unawaited(FirebaseAnalytics.instance
+        .setUserProperty(name: name, value: value)
+        .catchError((_) {}));
+  }
+
+  /// A page or sheet the user opened (Analytics → Pages and screens).
+  void screen(String name) {
+    if (!_ready) return;
+    unawaited(FirebaseAnalytics.instance
+        .logScreenView(screenName: name, screenClass: name)
+        .catchError((_) {}));
   }
 
   /// A usage event, e.g. "task_added". Never throws.

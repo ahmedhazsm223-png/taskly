@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 /// Settings → Tools → App lock: turn on (new PIN twice), fingerprint,
 /// change PIN, turn off (asks the PIN first).
 Future<void> showAppLockSheet(BuildContext context) {
+  AppFirebase.instance.screen('app_lock');
   FocusManager.instance.primaryFocus?.unfocus();
   return showAppSheet<void>(context, builder: (_) => const _AppLockSheet());
 }

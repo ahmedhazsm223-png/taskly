@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
@@ -35,6 +36,7 @@ class CodePush extends ChangeNotifier {
     notifyListeners();
     try {
       patch = (await _updater.readCurrentPatch())?.number;
+      AppFirebase.instance.setProp('app_patch', '${patch ?? 0}');
       var status = await _updater.checkForUpdate();
       if (status == UpdateStatus.outdated) {
         await _updater.update();
@@ -53,6 +55,7 @@ class CodePush extends ChangeNotifier {
 
   /// Closes and opens Taskly again, so the new patch runs.
   Future<void> restart() async {
+    AppFirebase.instance.log('update_restart', {'to_patch': next ?? 0});
     try {
       await _channel.invokeMethod<void>('restartApp');
     } catch (e) {

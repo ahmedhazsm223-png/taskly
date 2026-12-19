@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,8 +8,10 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 import 'package:to_do_task/home/cubit/add_task_cubit.dart';
 
 /// "Daily goal": a big number with − / + and quick choices.
-Future<void> showGoalSheet(BuildContext context, AddTaskCubit cubit) =>
-    showAppSheet<void>(context, builder: (_) => _GoalSheet(cubit: cubit));
+Future<void> showGoalSheet(BuildContext context, AddTaskCubit cubit) {
+  AppFirebase.instance.screen('goal');
+  return showAppSheet<void>(context, builder: (_) => _GoalSheet(cubit: cubit));
+}
 
 class _GoalSheet extends StatefulWidget {
   const _GoalSheet({required this.cubit});

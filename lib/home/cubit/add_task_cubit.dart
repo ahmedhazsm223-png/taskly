@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -591,6 +592,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
   int get dailyGoal => _cache.getInt(_goalKey) ?? 0;
 
   Future<void> setDailyGoal(int n) async {
+    AppFirebase.instance.log('daily_goal_set', {'goal': n});
     await _cache.setInt(_goalKey, n.clamp(0, 50));
     emit(AddTaskSuccess());
   }
@@ -619,6 +621,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
 
   /// Saves a finished focus session (keeps the last 500).
   Future<void> addFocusSession(int minutes, {String? taskId}) async {
+    AppFirebase.instance.log('focus_done', {'minutes': minutes});
     final log = [
       ...focusLog,
       (at: DateTime.now(), minutes: minutes, taskId: taskId),
@@ -714,6 +717,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
   /// "Snooze" on a notification: the same reminder again in [minutes].
   /// The task itself doesn't change.
   Future<void> snoozeReminder(String payload, {int minutes = 15}) async {
+    AppFirebase.instance.log('reminder_snoozed', {'minutes': minutes});
     final found = fromPayload(payload);
     if (found == null) return;
     final t = found.task;
@@ -732,6 +736,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
   /// Moves a task to a new time (15 min later, tomorrow…). Saved in its
   /// history as "postponed".
   void postpone(String id, DateTime to) {
+    AppFirebase.instance.log('task_postponed');
     _replace(
       id,
       (t) => t
@@ -749,6 +754,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
     final i = tasks.indexWhere((t) => t.id == id);
     if (i == -1) return;
     final t = tasks.removeAt(i);
+    AppFirebase.instance.log('task_archived');
     _cancelReminders(t);
     archived.insert(0, t.copyWith(pinned: false).logged(TaskEventKind.archived));
     _saveBins();
@@ -845,6 +851,23 @@ class AddTaskCubit extends Cubit<AddTaskState> {
       remindBefore: dueDate == null ? 0 : remindBefore,
     );
     tasks.add(task);
+    AppFirebase.instance.log('task_added', {
+      'repeat': !everyDay
+          ? 'none'
+          : monthDay != null
+              ? 'monthly'
+              : weekdays.isNotEmpty
+                  ? 'weekly'
+                  : 'daily',
+      'alert': dueDate == null ? 'none' : (alarm ? 'alarm' : 'notification'),
+      'has_time': dueDate == null ? 0 : 1,
+      'steps': subtasks.length,
+      'action': action?.kind.name ?? 'none',
+      'has_voice': voice == null ? 0 : 1,
+      'files': attachments.length,
+      'priority': priority.name,
+      'category': categoryId == null ? 0 : 1,
+    });
     _syncReminder(task);
     _askAlarmPermission(task);
     _changed();
@@ -1014,6 +1037,8 @@ class AddTaskCubit extends Cubit<AddTaskState> {
       _bumpHistory(old.completedAt!, -1);
     }
 
+    AppFirebase.instance.log(
+        value ? (old.everyDay ? 'task_done_today' : 'task_done') : 'task_reopened');
     tasks[i] = old
         .copyWith(isDone: value, completedAt: () => value ? now : null)
         .logged(value ? TaskEventKind.completed : TaskEventKind.reopened, now);
@@ -1029,6 +1054,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
     if (i == -1) return;
     final old = tasks[i];
     if (!old.isDone) _bumpHistory(DateTime.now(), 1);
+    AppFirebase.instance.log('task_finished_forever');
     await _cancelReminders(old);
     tasks[i] = (old.isDone ? old : old.logged(TaskEventKind.completed)).copyWith(
       everyDay: false,
@@ -1066,6 +1092,7 @@ class AddTaskCubit extends Cubit<AddTaskState> {
     final i = tasks.indexWhere((t) => t.id == id);
     if (i == -1) return null;
     final task = tasks.removeAt(i);
+    AppFirebase.instance.log('task_deleted');
     _cancelReminders(task);
     trash.insert(0, (task: task, at: DateTime.now()));
     _saveBins();

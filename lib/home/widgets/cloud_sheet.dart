@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -11,6 +12,7 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 /// Settings → Tools → Cloud save: "Only on this phone" or "Phone + cloud"
 /// (Google sign-in), with the save status and restore / turn off.
 Future<void> showCloudSheet(BuildContext context) {
+  AppFirebase.instance.screen('cloud_save');
   FocusManager.instance.primaryFocus?.unfocus();
   return showAppSheet<void>(context, builder: (_) => const _CloudSheet());
 }

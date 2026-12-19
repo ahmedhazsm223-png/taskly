@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +9,7 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 
 /// Settings → Tools → Text size: four sizes, the whole app changes live.
 Future<void> showTextSizeSheet(BuildContext context) {
+  AppFirebase.instance.screen('text_size');
   // SettingsCubit is above the whole app, so the sheet finds it itself.
   return showAppSheet<void>(context, builder: (_) => const _TextSizeSheet());
 }

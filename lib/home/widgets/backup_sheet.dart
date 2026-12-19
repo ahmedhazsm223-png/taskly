@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -14,6 +15,7 @@ import 'package:to_do_task/home/cubit/add_task_cubit.dart';
 /// Backup & export: move everything to another phone with one file,
 /// or export the list as PDF / Excel (CSV) / JSON.
 Future<void> showBackupSheet(BuildContext context, AddTaskCubit cubit) {
+  AppFirebase.instance.screen('backup');
   FocusManager.instance.primaryFocus?.unfocus();
   return showAppSheet<void>(context, builder: (_) => _BackupSheet(cubit));
 }

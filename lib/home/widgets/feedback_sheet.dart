@@ -12,6 +12,7 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 /// (5 faces), your message, an optional screenshot and contact. It goes to
 /// Firebase (Firestore → feedback) for the developer to read.
 Future<void> showFeedbackSheet(BuildContext context) {
+  AppFirebase.instance.screen('feedback');
   FocusManager.instance.primaryFocus?.unfocus();
   return showAppSheet<void>(context, builder: (_) => const _FeedbackSheet());
 }

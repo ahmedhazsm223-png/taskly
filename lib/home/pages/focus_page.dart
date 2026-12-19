@@ -23,6 +23,7 @@ class FocusPage extends StatelessWidget {
     required ValueChanged<Task> onEdit,
   }) =>
       PageRouteBuilder(
+        settings: const RouteSettings(name: 'focus'),
         transitionDuration: const Duration(milliseconds: 380),
         reverseTransitionDuration: const Duration(milliseconds: 280),
         pageBuilder: (_, __, ___) => BlocProvider.value(

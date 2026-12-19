@@ -31,6 +31,15 @@ Future<void> main() async {
 
 final _navigatorKey = GlobalKey<NavigatorState>();
 
+/// Sends each named page the user opens to Analytics.
+class _ScreenLog extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    final name = route.settings.name;
+    if (name != null && name != '/') AppFirebase.instance.screen(name);
+  }
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -54,6 +63,7 @@ class MyApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           navigatorKey: _navigatorKey,
+          navigatorObservers: [_ScreenLog()],
           // Text size: the phone's size × the one chosen in Taskly, within
           // limits the layout can take. Then the App lock on top.
           builder: (context, child) {

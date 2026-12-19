@@ -18,6 +18,7 @@ class WinsPage extends StatelessWidget {
   const WinsPage({super.key});
 
   static Route<void> route(AddTaskCubit cubit) => PageRouteBuilder(
+        settings: const RouteSettings(name: 'wins'),
         transitionDuration: const Duration(milliseconds: 420),
         reverseTransitionDuration: const Duration(milliseconds: 280),
         pageBuilder: (_, __, ___) =>

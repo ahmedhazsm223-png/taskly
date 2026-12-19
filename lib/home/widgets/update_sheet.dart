@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -257,6 +258,7 @@ class UpdateDot extends StatelessWidget {
 /// Your messages: unread ones have a blue dot. Closing the sheet marks
 /// them read; read messages are removed one day later.
 Future<void> showInboxSheet(BuildContext context) async {
+  AppFirebase.instance.screen('messages');
   FocusManager.instance.primaryFocus?.unfocus();
   // Remove the phone notification (and the dot on the app icon).
   AppLocalNotifications.instance.cancel(Inbox.notificationId);
@@ -449,6 +451,7 @@ class _MessageCard extends StatelessWidget {
 
 /// Settings → Tools → App updates (also opened by itself on start).
 Future<void> showUpdateSheet(BuildContext context, {bool checkNow = false}) {
+  AppFirebase.instance.screen('app_updates');
   FocusManager.instance.primaryFocus?.unfocus();
   // Looked at: no more red dot (or notification) for this update.
   UpdateBadge.instance.seen();

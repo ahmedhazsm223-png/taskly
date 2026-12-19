@@ -19,6 +19,7 @@ class ArchivePage extends StatefulWidget {
 
   static Route<void> route(AddTaskCubit cubit, {bool trash = false}) =>
       PageRouteBuilder(
+        settings: RouteSettings(name: trash ? 'trash' : 'archive'),
         transitionDuration: const Duration(milliseconds: 420),
         reverseTransitionDuration: const Duration(milliseconds: 280),
         pageBuilder: (_, __, ___) => BlocProvider.value(

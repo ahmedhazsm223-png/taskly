@@ -14,6 +14,7 @@ class StatsPage extends StatelessWidget {
   const StatsPage({super.key});
 
   static Route<void> route(AddTaskCubit cubit) => MaterialPageRoute(
+        settings: const RouteSettings(name: 'stats'),
         builder: (_) => BlocProvider.value(
           value: cubit,
           child: const StatsPage(),

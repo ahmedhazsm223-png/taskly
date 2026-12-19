@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,6 +23,7 @@ import 'package:to_do_task/home/widgets/goal_sheet.dart';
 
 /// Theme (System / Light / Dark) and language (English / العربية).
 Future<void> showSettingsSheet(BuildContext context, {AddTaskCubit? tasks}) {
+  AppFirebase.instance.screen('settings');
   return showAppSheet<void>(
     context,
     builder: (_) => _SettingsSheet(tasks: tasks),

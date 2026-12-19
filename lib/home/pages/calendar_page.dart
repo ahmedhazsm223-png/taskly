@@ -29,6 +29,7 @@ class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key});
 
   static Route<void> route(AddTaskCubit cubit) => MaterialPageRoute(
+        settings: const RouteSettings(name: 'calendar'),
         builder: (_) => BlocProvider.value(
           value: cubit,
           child: const CalendarPage(),

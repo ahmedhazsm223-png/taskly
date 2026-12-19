@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:to_do_task/core/widgets/app_sheet.dart';
 
 /// Settings → Tools → App icon: five colors for the home-screen icon.
 Future<void> showAppIconSheet(BuildContext context) {
+  AppFirebase.instance.screen('app_icon');
   return showAppSheet<void>(context, builder: (_) => const _AppIconSheet());
 }
 

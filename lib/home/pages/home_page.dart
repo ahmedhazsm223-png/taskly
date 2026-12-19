@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -85,6 +86,12 @@ class _HomePageBodyState extends State<HomePageBody>
     // A new message: also a phone notification, which puts a dot on
     // Taskly's app icon until the messages are opened.
     Inbox.instance.onNew = _notifyMessage;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AppFirebase.instance.setProp('app_lang', context.tr.isAr ? 'ar' : 'en');
+      AppFirebase.instance.setProp(
+          'tasks_count', '${context.read<AddTaskCubit>().tasks.length}');
+    });
     // "New update ready" / your message from Remote Config.
     Future.delayed(const Duration(seconds: 3), () {
       if (mounted) checkForUpdateOnStart(context);
@@ -145,6 +152,12 @@ class _HomePageBodyState extends State<HomePageBody>
 
   /// An alarm task's notification opened the app: show the alarm screen.
   void _onNotificationTap(NotificationTap? tap) {
+    if (tap != null) {
+      AppFirebase.instance.log('notification_tap', {
+        'button': tap.actionId ?? 'body',
+        'kind': tap.payload ?? 'task',
+      });
+    }
     if (tap == null || !mounted) return;
     // "Update downloaded ✨" notification: open App updates.
     if (tap.payload == updatePayload) {

@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ Future<void> showTaskMoreSheet(
   AddTaskCubit cubit,
   Task task,
 ) {
+  AppFirebase.instance.screen('task_more');
   FocusManager.instance.primaryFocus?.unfocus();
   return showAppSheet<void>(
     context,

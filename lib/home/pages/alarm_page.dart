@@ -27,6 +27,7 @@ class AlarmPage extends StatefulWidget {
     required VoidCallback onDone,
   }) =>
       PageRouteBuilder(
+        settings: const RouteSettings(name: 'alarm'),
         fullscreenDialog: true,
         transitionDuration: const Duration(milliseconds: 450),
         pageBuilder: (_, __, ___) =>
