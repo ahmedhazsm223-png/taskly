@@ -60,6 +60,35 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:285359449363:android:d9c265392dbc9edfdd26e6",
+        "android_client_info": {
+          "package_name": "com.ahmedhazem.taskly"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "285359449363-efcgevnhe7bjdp3hd5g47i2q6ub2q8gu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1rjRU1rJZsYoYGDmfsw_YEiBV5qc-oV8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "285359449363-efcgevnhe7bjdp3hd5g47i2q6ub2q8gu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

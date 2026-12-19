@@ -1,0 +1,146 @@
+# Taskly for Google Play (package com.ahmedhazem.taskly), built from the
+# "play" branch. It has its own Shorebird app, so its patches never mix
+# with the APK version on "main".
+# Claude starts these by pushing a git tag on the play branch:
+#   play-setup-N    → add "Taskly (Google Play)" to Shorebird, save shorebird.yaml
+#   play-release-N  → build the .aab for Google Play (Artifacts + ci-result-play branch)
+#   play-patch-N    → send a patch to phones that installed Taskly from Google Play
+#
+# Repo Settings → Secrets and variables → Actions → New repository secret:
+#   SHOREBIRD_TOKEN         (already there)
+#   PLAY_UPLOAD_KEYSTORE    text inside PLAY_UPLOAD_KEYSTORE.txt
+#   PLAY_KEY_PASSWORD       text inside PLAY_KEY_PASSWORD.txt
+name: Google Play
+
+on:
+  push:
+    tags: ['play-setup-*', 'play-release-*', 'play-patch-*']
+
+permissions:
+  contents: write   # setup saves shorebird.yaml, results go to ci-result-play
+
+env:
+  PLAY_UPLOAD_SHA1: '6D:B9:B1:49:E9:B6:45:07:8D:50:ED:25:01:06:60:22:43:B6:BD:20'   # public fingerprint, not a secret
+  SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+  JOB: ${{ (startsWith(github.ref_name, 'play-setup') && 'setup') || (startsWith(github.ref_name, 'play-release') && 'release') || 'patch' }}
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check the secrets
+        run: |
+          ok=1
+          for s in SHOREBIRD_TOKEN PLAY_UPLOAD_KEYSTORE PLAY_KEY_PASSWORD; do
+            case $s in
+              SHOREBIRD_TOKEN) v="$SHOREBIRD_TOKEN";;
+              PLAY_UPLOAD_KEYSTORE) v="${{ secrets.PLAY_UPLOAD_KEYSTORE }}";;
+              PLAY_KEY_PASSWORD) v="${{ secrets.PLAY_KEY_PASSWORD }}";;
+            esac
+            if [ -z "$v" ]; then echo "::error::Secret $s is missing (Settings > Secrets > Actions)"; ok=0; else echo "$s: found"; fi
+          done
+          [ $ok = 1 ]
+
+      - uses: actions/checkout@v5
+        with:
+          ref: play
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: stable
+          cache: true
+
+      - name: Prepare the project
+        run: flutter pub get
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Use less memory on GitHub
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'END'
+          org.gradle.jvmargs=-Xmx3G -XX:MaxMetaspaceSize=1G
+          kotlin.daemon.jvmargs=-Xmx1536m
+          org.gradle.workers.max=2
+          END
+
+      - name: Use the Google Play upload key
+        run: |
+          echo "${{ secrets.PLAY_UPLOAD_KEYSTORE }}" | base64 --decode > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=${{ secrets.PLAY_KEY_PASSWORD }}"
+            echo "keyAlias=upload"
+            echo "keyPassword=${{ secrets.PLAY_KEY_PASSWORD }}"
+          } > android/key.properties
+          if ! keytool -list -v -keystore android/app/upload-keystore.jks -storepass "${{ secrets.PLAY_KEY_PASSWORD }}" | grep -q "$PLAY_UPLOAD_SHA1"; then
+            echo "::error::PLAY_UPLOAD_KEYSTORE / PLAY_KEY_PASSWORD are not Taskly's upload key"; exit 1
+          fi
+
+      - name: Setup - add Taskly (Google Play) to Shorebird
+        if: env.JOB == 'setup'
+        run: |
+          set +e
+          shorebird init --force --display-name="Taskly (Google Play)" --org-id=66170 2>&1 | tee init.log
+          code=${PIPESTATUS[0]}
+          set -e
+          [ "$code" = "0" ] || { grep -v '^\[Process.run\]\|^Exited with code\|^stdout:\|^stderr:\|^$' init.log | tail -15 | while IFS= read -r l; do echo "::error::$l"; done; exit $code; }
+          cat shorebird.yaml
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add shorebird.yaml pubspec.yaml
+          git commit -m "Google Play: its own shorebird.yaml"
+          git push origin HEAD:play
+
+      - name: Release - build the .aab
+        if: env.JOB == 'release'
+        run: |
+          set +e
+          shorebird release android --flutter-version=3.29.3 --no-confirm 2>&1 | tee run.log
+          code=${PIPESTATUS[0]}
+          [ "$code" = "0" ] || { grep -v '^\[Process.run\]\|^Exited with code\|^stdout:\|^stderr:\|^$' run.log | tail -15 | while IFS= read -r l; do echo "::error::$l"; done; exit $code; }
+
+      - name: Patch - send the update
+        if: env.JOB == 'patch'
+        run: |
+          set +e
+          shorebird patch android --release-version=latest --allow-asset-diffs --no-confirm 2>&1 | tee run.log
+          code=${PIPESTATUS[0]}
+          [ "$code" = "0" ] || { grep -v '^\[Process.run\]\|^Exited with code\|^stdout:\|^stderr:\|^$' run.log | tail -15 | while IFS= read -r l; do echo "::error::$l"; done; exit $code; }
+
+      - name: Check the .aab is signed with the upload key
+        if: env.JOB == 'release'
+        run: |
+          keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | tee cert.txt
+          grep -q "$PLAY_UPLOAD_SHA1" cert.txt || { echo "::error::The .aab is not signed with the upload key"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        if: env.JOB == 'release'
+        with:
+          name: Taskly-google-play-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Save the result in the ci-result-play branch
+        if: always()
+        run: |
+          mkdir -p /tmp/out
+          echo "${{ github.ref_name }} ${{ job.status }}" > /tmp/out/status.txt
+          cp run.log /tmp/out/log.txt 2>/dev/null || cp init.log /tmp/out/log.txt 2>/dev/null || true
+          [ "$JOB" = release ] && cp build/app/outputs/bundle/release/app-release.aab /tmp/out/ || true
+          rm -f android/key.properties android/app/upload-keystore.jks
+          cd /tmp/out
+          git init -q -b ci-result-play
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "${{ github.ref_name }}: ${{ job.status }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-result-play

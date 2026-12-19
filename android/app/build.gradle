@@ -24,6 +24,13 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// Google Play upload key (android/key.properties is in .gitignore).
+def keyProps = new Properties()
+def keyPropsFile = rootProject.file('key.properties')
+if (keyPropsFile.exists()) {
+    keyPropsFile.withInputStream { keyProps.load(it) }
+}
+
 android {
     namespace = "com.example.to_do_task"
     compileSdk = flutter.compileSdkVersion
@@ -44,7 +51,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.example.to_do_task"
+        applicationId "com.ahmedhazem.taskly"
         // Android 6.0+ (needed by the home screen widget library).
         minSdkVersion 24
         targetSdkVersion flutter.targetSdkVersion
@@ -55,6 +62,14 @@ android {
     // Always the key in ~/.android. Without this, GitHub's computers look in
     // another folder and make a new key, and phones refuse that update.
     signingConfigs {
+        upload {
+            if (!keyProps.isEmpty()) {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
+        }
         debug {
             def key = new File(System.getProperty('user.home'), '.android/debug.keystore')
             if (key.exists()) {
@@ -68,9 +83,10 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            // Google Play: the upload key from android/key.properties (made
+            // on GitHub from secrets, never committed). Without it (a quick
+            // local build) the debug key is used.
+            signingConfig keyProps.isEmpty() ? signingConfigs.debug : signingConfigs.upload
         }
     }
 }

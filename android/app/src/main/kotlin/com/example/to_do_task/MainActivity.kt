@@ -56,7 +56,9 @@ class MainActivity : FlutterFragmentActivity() {
     private val icons = listOf("classic", "ocean", "violet", "sunset", "forest")
 
     private fun alias(name: String) =
-        ComponentName(this, "$packageName.Icon${name.replaceFirstChar { it.uppercase() }}")
+        // The icon aliases live in the code's package, which is not the app id
+        // on Google Play (com.ahmedhazem.taskly).
+        ComponentName(this, "${javaClass.`package`!!.name}.Icon${name.replaceFirstChar { it.uppercase() }}")
 
     private fun currentIcon(): String = icons.firstOrNull { name ->
         val s = packageManager.getComponentEnabledSetting(alias(name))
