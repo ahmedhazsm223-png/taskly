@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/holidays/holidays.dart';
 import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -89,6 +90,8 @@ class _HomePageBodyState extends State<HomePageBody>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       AppFirebase.instance.setProp('app_lang', context.tr.isAr ? 'ar' : 'en');
+      // Ramadan, Eid, White Days…: reminders for the next 60 days.
+      Holidays.instance.scheduleReminders(ar: context.tr.isAr);
       AppFirebase.instance.setProp(
           'tasks_count', '${context.read<AddTaskCubit>().tasks.length}');
     });
@@ -165,6 +168,12 @@ class _HomePageBodyState extends State<HomePageBody>
       showUpdateSheet(context);
       return;
     }
+    // "Eid al-Fitr tomorrow" notification: open the calendar.
+    if (tap.payload == 'holiday') {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      openCalendar();
+      return;
+    }
     // "Message from Taskly" notification: open the messages.
     if (tap.payload == _inboxPayload) {
       Navigator.of(context).popUntil((r) => r.isFirst);
@@ -182,10 +191,10 @@ class _HomePageBodyState extends State<HomePageBody>
         // doesn't cover the app that just opened (it can start a moment
         // later, so once more after a short wait).
         AppLock.instance.cancelPrompt();
-        Future.delayed(const Duration(milliseconds: 700),
-            AppLock.instance.cancelPrompt);
-        Future.delayed(const Duration(milliseconds: 1500),
-            AppLock.instance.cancelPrompt);
+        Future.delayed(
+            const Duration(milliseconds: 700), AppLock.instance.cancelPrompt);
+        Future.delayed(
+            const Duration(milliseconds: 1500), AppLock.instance.cancelPrompt);
       }
       return;
     }

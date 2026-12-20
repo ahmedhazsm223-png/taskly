@@ -1,6 +1,8 @@
 import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:to_do_task/core/holidays/holidays.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:to_do_task/core/l10n/app_strings.dart';
 import 'package:flutter/foundation.dart';
@@ -120,11 +122,17 @@ class _SettingsSheet extends StatelessWidget {
                   (CupertinoIcons.textformat_alt, 'العربية'),
                 ],
                 selected: s.isArabic ? 1 : 0,
-                onSelect: (i) => cubit.setLanguage(i == 1 ? 'ar' : 'en'),
+                onSelect: (i) {
+                  cubit.setLanguage(i == 1 ? 'ar' : 'en');
+                  // Holiday notifications in the new language.
+                  Holidays.instance.scheduleReminders(ar: i == 1);
+                },
               ),
               if (tasks != null) ...[
                 const SizedBox(height: 20),
                 _ReminderRow(tasks: tasks!),
+                const SizedBox(height: 10),
+                const _HolidayRow(),
               ],
               if (tasks != null) ...[
                 const SizedBox(height: 24),
@@ -419,6 +427,98 @@ class _ReminderRowState extends State<_ReminderRow> {
             onChanged: (v) {
               setState(() => _on = v);
               widget.tasks.setRemindersOn(v);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Holiday reminders on/off. Tapping the moon previews the festive look
+/// (Ramadan → Eid al-Fitr → Eid al-Adha → New Year → normal).
+class _HolidayRow extends StatefulWidget {
+  const _HolidayRow();
+
+  @override
+  State<_HolidayRow> createState() => _HolidayRowState();
+}
+
+class _HolidayRowState extends State<_HolidayRow> {
+  late bool _on = Holidays.instance.remindersOn;
+
+  void _nextPreview() {
+    HapticFeedback.selectionClick();
+    final h = Holidays.instance;
+    const order = [null, ...Season.values];
+    final i = order.indexOf(h.preview);
+    setState(() => h.preview = order[(i + 1) % order.length]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final tr = context.tr;
+    final preview = Holidays.instance.preview;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: p.chip,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: _nextPreview,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: preview == null ? p.surface : const Color(0xFFFFE8A3),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (c, a) =>
+                    ScaleTransition(scale: a, child: c),
+                child: Text(
+                  preview?.emoji ?? '🌙',
+                  key: ValueKey(preview),
+                  style: const TextStyle(fontSize: 22),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr.holidayReminders,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                ),
+                Text(
+                  preview == null
+                      ? tr.holidayRemindersHint
+                      : tr.seasonGreeting(preview, ''),
+                  style: TextStyle(fontSize: 12, color: p.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          Switch.adaptive(
+            value: _on,
+            activeTrackColor: const Color(0xFF6FA8F5),
+            onChanged: (v) {
+              setState(() => _on = v);
+              Holidays.instance.setRemindersOn(v, ar: tr.isAr);
             },
           ),
         ],

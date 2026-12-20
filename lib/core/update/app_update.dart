@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:to_do_task/core/cache/shared_pref_helper.dart';
 import 'package:to_do_task/core/firebase/app_firebase.dart';
+import 'package:to_do_task/core/holidays/holidays.dart';
 import 'package:to_do_task/core/update/inbox.dart';
 
 /// "A new update is ready" — driven by Firebase Remote Config, so you can
@@ -18,6 +19,7 @@ import 'package:to_do_task/core/update/inbox.dart';
 ///     update_notes_ar   what's new (Arabic)
 ///     announcement_en / announcement_ar   a short message on the home screen
 ///     patch_notes_en / patch_notes_ar     what's new in the latest patch
+///     hijri_offset / hijri_month_offsets  moon-sighting fixes (holidays.dart)
 ///
 /// Small Dart fixes reach users directly with Shorebird (code push);
 /// this message is for bigger updates that need a new version.
@@ -40,6 +42,7 @@ class AppUpdate extends ChangeNotifier {
   String _noteAr = '';
 
   String get version => _info?.version ?? AppFirebase.appVersion;
+
   /// The +N of pubspec's version. APKs built with --split-per-abi add
   /// 1000 × the CPU type (e.g. 2001 for +1 on arm64), so that is removed.
   int get build => (int.tryParse(_info?.buildNumber ?? '') ?? 0) % 1000;
@@ -52,7 +55,8 @@ class AppUpdate extends ChangeNotifier {
   String patchNotes(bool ar) =>
       ar ? (_patchAr.isEmpty ? _patchEn : _patchAr) : _patchEn;
 
-  String notes(bool ar) => ar ? (_notesAr.isEmpty ? _notesEn : _notesAr) : _notesEn;
+  String notes(bool ar) =>
+      ar ? (_notesAr.isEmpty ? _notesEn : _notesAr) : _notesEn;
 
   String get storeUrl => _url.isNotEmpty
       ? _url
@@ -94,6 +98,8 @@ class AppUpdate extends ChangeNotifier {
         'announcement_ar': '',
         'patch_notes_en': '',
         'patch_notes_ar': '',
+        'hijri_offset': 0,
+        'hijri_month_offsets': '',
       });
       await rc.fetchAndActivate();
       _lastFetch = DateTime.now();
@@ -118,6 +124,7 @@ class AppUpdate extends ChangeNotifier {
     _patchEn = rc.getString('patch_notes_en').trim();
     _patchAr = rc.getString('patch_notes_ar').trim();
     Inbox.instance.receive(_noteEn, _noteAr);
+    Holidays.instance.readRemoteConfig();
   }
 
   StreamSubscription<RemoteConfigUpdate>? _live;

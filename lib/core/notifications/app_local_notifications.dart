@@ -86,11 +86,9 @@ class AppLocalNotifications implements LocalNotificationService {
   static const String snoozeAction = 'snooze';
 
   /// Extra button that opens the app to run the task's quick action.
-  static AndroidNotificationAction? _openButton(String? label) =>
-      label == null
-          ? null
-          : AndroidNotificationAction(openAction, label,
-              showsUserInterface: true);
+  static AndroidNotificationAction? _openButton(String? label) => label == null
+      ? null
+      : AndroidNotificationAction(openAction, label, showsUserInterface: true);
 
   /// Button texts (the app sets them in the user's language).
   String doneLabel = 'Done';
@@ -388,6 +386,26 @@ class AppLocalNotifications implements LocalNotificationService {
         ReminderRepeat.monthly => DateTimeComponents.dayOfMonthAndTime,
         ReminderRepeat.none => null,
       },
+    );
+  }
+
+  @override
+  Future<void> scheduleMessage({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime dateTime,
+    String? payload,
+  }) async {
+    if (!_isReady || !dateTime.isAfter(DateTime.now())) return;
+    await _plugin.zonedSchedule(
+      id,
+      title,
+      body,
+      tz.TZDateTime.from(dateTime, tz.local),
+      _messageDetails(1),
+      payload: payload,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
 

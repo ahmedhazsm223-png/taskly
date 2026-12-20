@@ -1,6 +1,7 @@
 import 'package:to_do_task/home/models/task_model.dart';
 import 'package:to_do_task/home/models/task_category.dart';
 import 'package:flutter/widgets.dart';
+import 'package:to_do_task/core/holidays/holidays.dart';
 
 /// All app text in English and Arabic. Use `context.tr.someText`.
 class AppStrings {
@@ -261,7 +262,8 @@ class AppStrings {
       'اليوم: $sessions جلسة · $minutes د');
   String get focusMinutes => _t('Focus', 'تركيز');
   String get dailyGoal => _t('Daily goal', 'هدف اليوم');
-  String get dailyGoalHint => _t('How many tasks do you want to finish each day?',
+  String get dailyGoalHint => _t(
+      'How many tasks do you want to finish each day?',
       'كم مهمة تريد أن تنجز كل يوم؟');
   String goalProgress(int done, int goal) =>
       _t('Daily goal · $done of $goal', 'هدف اليوم · $done من $goal');
@@ -280,8 +282,8 @@ class AppStrings {
       _t('$n moved to tomorrow', 'نُقلت $n إلى الغد');
   String get moveAllToTomorrow =>
       _t('Move unfinished to tomorrow', 'انقل غير المنجز للغد');
-  String get reviewAllClear => _t('Nothing left today. Great day! 🌙',
-      'لا شيء متبقٍ اليوم. يوم رائع! 🌙');
+  String get reviewAllClear => _t(
+      'Nothing left today. Great day! 🌙', 'لا شيء متبقٍ اليوم. يوم رائع! 🌙');
   String get tasksDone => _t('Tasks done', 'مهام أُنجزت');
   String get focusTime => _t('Focus time', 'وقت التركيز');
   String get goal => _t('Goal', 'الهدف');
@@ -304,11 +306,13 @@ class AppStrings {
   String get lockTitle => _t('Taskly is locked', 'Taskly مقفل');
   String get lockEnterPin => _t('Enter your PIN', 'أدخل الرمز');
   String get lockNewPin => _t('Choose a PIN', 'اختر رمزًا');
-  String get lockNewPinHint => _t('4 numbers you will remember', '4 أرقام تتذكرها');
+  String get lockNewPinHint =>
+      _t('4 numbers you will remember', '4 أرقام تتذكرها');
   String get lockConfirmPin => _t('Enter it again', 'أدخله مرة أخرى');
   String get lockConfirmHint => _t('To make sure', 'للتأكد');
   String get lockWrong => _t('Wrong PIN, try again', 'رمز خاطئ، حاول مرة أخرى');
-  String lockWait(int s) => _t('Too many tries. Wait $s s', 'محاولات كثيرة. انتظر $s ث');
+  String lockWait(int s) =>
+      _t('Too many tries. Wait $s s', 'محاولات كثيرة. انتظر $s ث');
   String get lockReason => _t('Unlock Taskly', 'افتح Taskly');
   String get lockDelete => _t('Delete', 'حذف');
   String get lockShowPin => _t('Show PIN', 'إظهار الرمز');
@@ -332,8 +336,7 @@ class AppStrings {
         'forest' => _t('Forest', 'غابة'),
         _ => _t('Classic', 'كلاسيكي'),
       };
-  String get iconNote => _t(
-      'The home screen may take a few seconds to update.',
+  String get iconNote => _t('The home screen may take a few seconds to update.',
       'قد تحتاج الشاشة الرئيسية ثوانيَ قليلة لتتحدث.');
   String get iconChanged => _t(
       'Done! Look at your home screen in a few seconds.',
@@ -350,13 +353,12 @@ class AppStrings {
   String get textPreviewTitle => _t('Buy fresh bread', 'شراء خبز طازج');
   String get textPreviewBody => _t('Today · 6:30 PM', 'اليوم · 6:30 م');
   String get textSizeNote => _t(
-      'Works together with your phone\'s font size.',
-      'يعمل مع حجم خط هاتفك.');
+      'Works together with your phone\'s font size.', 'يعمل مع حجم خط هاتفك.');
 
   // Backup & export
   String get backupTitle => _t('Backup & export', 'نسخ احتياطي وتصدير');
-  String get backupSubtitle => _t('Move your tasks to another phone',
-      'انقل مهامك إلى هاتف آخر');
+  String get backupSubtitle =>
+      _t('Move your tasks to another phone', 'انقل مهامك إلى هاتف آخر');
   String get backupMoveSection =>
       _t('Move to another phone', 'النقل إلى هاتف آخر');
   String get backupMake => _t('Make a backup file', 'إنشاء ملف نسخة احتياطية');
@@ -374,11 +376,10 @@ class AppStrings {
   String get exportCsvHint =>
       _t('Open in Excel or Google Sheets', 'افتحه في إكسل أو جوجل شيتس');
   String get exportJson => _t('JSON', 'JSON');
-  String get exportJsonHint =>
-      _t('For developers. Can be imported again', 'للمطورين. يمكن استيراده مجددًا');
-  String backupAdded(int n) =>
-      _t('Done! $n ${n == 1 ? 'task' : 'tasks'} added',
-          n == 1 ? 'تم! أُضيفت مهمة واحدة' : 'تم! أُضيفت $n مهام');
+  String get exportJsonHint => _t('For developers. Can be imported again',
+      'للمطورين. يمكن استيراده مجددًا');
+  String backupAdded(int n) => _t('Done! $n ${n == 1 ? 'task' : 'tasks'} added',
+      n == 1 ? 'تم! أُضيفت مهمة واحدة' : 'تم! أُضيفت $n مهام');
   String get backupNothingNew =>
       _t('All these tasks are already here', 'كل هذه المهام موجودة بالفعل');
   String get backupBadFile => _t('This is not a Taskly backup file',
@@ -392,21 +393,24 @@ class AppStrings {
   String get fbBug => _t('Bug', 'مشكلة');
   String get fbIdea => _t('Idea', 'فكرة');
   String get fbPraise => _t('Praise', 'إشادة');
-  String get fbMood => _t('How do you feel about Taskly?', 'ما شعورك تجاه Taskly؟');
-  String get fbMessageHint => _t('Tell us what happened or what you want…',
-      'اكتب ما حدث أو ما تريده…');
+  String get fbMood =>
+      _t('How do you feel about Taskly?', 'ما شعورك تجاه Taskly؟');
+  String get fbMessageHint =>
+      _t('Tell us what happened or what you want…', 'اكتب ما حدث أو ما تريده…');
   String get fbContactHint =>
       _t('Email or phone (optional, to reply)', 'إيميل أو هاتف (اختياري للرد)');
-  String get fbAddPhoto => _t('Add a screenshot (optional)', 'أضف صورة شاشة (اختياري)');
+  String get fbAddPhoto =>
+      _t('Add a screenshot (optional)', 'أضف صورة شاشة (اختياري)');
   String get fbPhotoAdded => _t('Screenshot added', 'تمت إضافة الصورة');
   String get fbPhotoBig => _t('This picture is too big', 'الصورة كبيرة جدًا');
   String get feedbackPhotoBig => fbPhotoBig;
   String get fbSend => _t('Send', 'إرسال');
-  String get feedbackFailed => _t('Could not send. Check the internet and try again.',
+  String get feedbackFailed => _t(
+      'Could not send. Check the internet and try again.',
       'تعذّر الإرسال. تأكد من الإنترنت وحاول مرة أخرى.');
   String get fbThanks => _t('Thank you!', 'شكرًا لك!');
-  String get fbThanksBody => _t('Your message was sent to the developer.',
-      'وصلت رسالتك إلى المطوّر.');
+  String get fbThanksBody =>
+      _t('Your message was sent to the developer.', 'وصلت رسالتك إلى المطوّر.');
   String get fbPrivacy => _t(
       'Sent: your message, mood, optional photo and contact, language and Android version. No tasks.',
       'يُرسل: رسالتك وشعورك والصورة وطريقة التواصل إن وُجدت ولغة التطبيق وإصدار أندرويد. لا تُرسل مهامك.');
@@ -431,12 +435,10 @@ class AppStrings {
   String get sortNewest => _t('Newest', 'الأحدث');
   String get sortManualHint =>
       _t('Long-press a task and drag it', 'اضغط مطولًا على المهمة واسحبها');
-  String get sortTimeHint =>
-      _t('Earliest due first', 'الأقرب موعدًا أولًا');
+  String get sortTimeHint => _t('Earliest due first', 'الأقرب موعدًا أولًا');
   String get sortPriorityHint =>
       _t('High, then Medium, then Low', 'العالية ثم المتوسطة ثم المنخفضة');
-  String get sortNewestHint =>
-      _t('Last added first', 'آخر ما أضفته أولًا');
+  String get sortNewestHint => _t('Last added first', 'آخر ما أضفته أولًا');
 
   // Quick action: call / WhatsApp / link / another app
   String get quickAction => _t('Quick action', 'إجراء سريع');
@@ -541,6 +543,27 @@ class AppStrings {
   String get remindersHint =>
       _t('Notifications and alarms for tasks', 'إشعارات ومنبهات المهام');
 
+  // Holidays and seasons
+  String get holidayReminders =>
+      _t('Holidays & occasions', 'المناسبات والأعياد');
+  String get holidayRemindersHint => _t(
+      'Ramadan, Eid, White Days… a day before and on the day',
+      'رمضان والعيد والأيام البيض… قبلها بيوم وفي يومها');
+  String get holidayPreviewHint =>
+      _t('Tap the moon to preview', 'اضغط على الهلال للمعاينة');
+  String seasonGreeting(Season s, String name) {
+    final who = name.isEmpty ? '' : (isAr ? ' يا $name' : ', $name');
+    final year = DateTime.now().month == 12
+        ? DateTime.now().year + 1
+        : DateTime.now().year;
+    return switch (s) {
+      Season.ramadan => _t('Ramadan Kareem$who', 'رمضان كريم$who'),
+      Season.eidFitr => _t('Eid Mubarak$who', 'عيد فطر مبارك$who'),
+      Season.eidAdha => _t('Eid al-Adha Mubarak$who', 'عيد أضحى مبارك$who'),
+      Season.newYear => _t('Happy New Year $year$who', 'سنة سعيدة $year$who'),
+    };
+  }
+
   // Custom categories
   String get newCategory => _t('New category', 'فئة جديدة');
   String get categoryNameHint => _t('Name, e.g. Travel', 'الاسم، مثل: سفر');
@@ -592,16 +615,15 @@ class AppStrings {
   String get shareFailed =>
       _t('Could not share this task', 'تعذّرت مشاركة هذه المهمة');
   String get shareWhat => _t('What to share?', 'ماذا تريد أن تشارك؟');
-  String get shareWhatHint =>
-      _t('Tick one or more', 'اختر واحدًا أو أكثر');
+  String get shareWhatHint => _t('Tick one or more', 'اختر واحدًا أو أكثر');
   String get sharePhotos => _t('Photos', 'الصور');
   String sharePhotosCount(int n) => _t('$n photos & files', '$n صور وملفات');
   String get shareTextCopied => _t('Text copied: paste it in the same chat',
       'تم نسخ النص: الصقه في نفس المحادثة');
   String get shareVoiceOnly => _t('Voice note', 'الرسالة الصوتية');
   String get shareTextOnly => _t('Text', 'النص');
-  String get shareTextOnlySub =>
-      _t('Title, deadline, notes, checklist', 'العنوان والموعد والملاحظات والخطوات');
+  String get shareTextOnlySub => _t('Title, deadline, notes, checklist',
+      'العنوان والموعد والملاحظات والخطوات');
   String get select => _t('Select', 'تحديد');
   String get selectAll => _t('Select all', 'تحديد الكل');
   String get cancel2 => _t('Cancel', 'إلغاء');
@@ -616,9 +638,11 @@ class AppStrings {
   String get cloudPhoneSub =>
       _t('Private, works offline', 'خاص، ويعمل بدون إنترنت');
   String get cloudBoth => _t('Phone + cloud', 'الهاتف + السحابة');
-  String get cloudBothSub => _t('Safe in your Google account. Comes back on a new phone',
+  String get cloudBothSub => _t(
+      'Safe in your Google account. Comes back on a new phone',
       'محفوظة في حساب Google. تعود على أي هاتف جديد');
-  String get cloudSignIn => _t('Sign in with Google', 'تسجيل الدخول بحساب Google');
+  String get cloudSignIn =>
+      _t('Sign in with Google', 'تسجيل الدخول بحساب Google');
   String get cloudMediaNote => _t(
       'Photos, files and voice notes stay on this phone. Use Backup to move them.',
       'الصور والملفات والرسائل الصوتية تبقى على هذا الهاتف. استخدم النسخ الاحتياطي لنقلها.');
@@ -626,12 +650,12 @@ class AppStrings {
   String get cloudSaved => _t('Saved in the cloud', 'محفوظة في السحابة');
   String cloudSavedAgo(String when) =>
       _t('Saved in the cloud · $when', 'محفوظة في السحابة · $when');
-  String get cloudWaiting =>
-      _t('Waiting for internet…', 'في انتظار الإنترنت…');
+  String get cloudWaiting => _t('Waiting for internet…', 'في انتظار الإنترنت…');
   String get cloudJustNow => _t('just now', 'الآن');
   String cloudMinAgo(int n) => _t('$n min ago', 'منذ $n دقيقة');
   String get cloudSaveNow => _t('Save now', 'احفظ الآن');
-  String get cloudRestore => _t('Get tasks from the cloud', 'استرجاع المهام من السحابة');
+  String get cloudRestore =>
+      _t('Get tasks from the cloud', 'استرجاع المهام من السحابة');
   String cloudRestored(int n) => n == 0
       ? _t('Everything is already here', 'كل المهام موجودة بالفعل')
       : _t('$n tasks came back', 'عادت $n مهمة');
@@ -642,11 +666,13 @@ class AppStrings {
       'حذف مهامك من السحابة؟ ستبقى على هذا الهاتف.');
   String get cloudDeleteYes => _t('Delete', 'حذف');
   String get cloudOnDone => _t('Cloud save is on', 'تم تشغيل الحفظ السحابي');
-  String get cloudOffDone =>
-      _t('Your tasks are only on this phone now', 'مهامك على هذا الهاتف فقط الآن');
-  String get cloudNotSetUp => _t('Google sign-in is not ready yet. Try again later.',
+  String get cloudOffDone => _t(
+      'Your tasks are only on this phone now', 'مهامك على هذا الهاتف فقط الآن');
+  String get cloudNotSetUp => _t(
+      'Google sign-in is not ready yet. Try again later.',
       'تسجيل الدخول بحساب Google غير جاهز بعد. حاول لاحقًا.');
-  String get cloudFailed => _t('Could not sign in. Check the internet and try again.',
+  String get cloudFailed => _t(
+      'Could not sign in. Check the internet and try again.',
       'تعذّر تسجيل الدخول. تحقق من الإنترنت وحاول مرة أخرى.');
 
   // Updates
@@ -657,11 +683,12 @@ class AppStrings {
       'هذا الإصدار قديم ولن يعمل بشكل جيد.');
   String updVersion(String v) => _t('You have version $v', 'لديك الإصدار $v');
   String get updLatest => _t("You're up to date ⚡", 'لديك أحدث إصدار ⚡');
-  String get updLatestSub => _t('Small fixes arrive by themselves when you open the app.',
+  String get updLatestSub => _t(
+      'Small fixes arrive by themselves when you open the app.',
       'الإصلاحات الصغيرة تصل تلقائيًا عند فتح التطبيق.');
   String get updChecking => _t('Checking…', 'جارٍ التحقق…');
-  String get updOffline =>
-      _t("Can't check now. Are you online?", 'تعذّر التحقق الآن. هل أنت متصل بالإنترنت؟');
+  String get updOffline => _t("Can't check now. Are you online?",
+      'تعذّر التحقق الآن. هل أنت متصل بالإنترنت؟');
   String get updWhatsNew => _t("What's new", 'الجديد');
   String get updNow => _t('Update now', 'حدّث الآن');
   String get updLater => _t('Later', 'لاحقًا');
@@ -682,8 +709,8 @@ class AppStrings {
   String get updRestart => _t('Restart now', 'أعد التشغيل الآن');
   String get inboxSub => _t('Messages from Taskly', 'رسائل من Taskly');
   String get inboxEmpty => _t('Nothing new right now', 'لا يوجد جديد الآن');
-  String get inboxEmptySub => _t('New messages will show up here',
-      'ستظهر الرسائل الجديدة هنا');
+  String get inboxEmptySub =>
+      _t('New messages will show up here', 'ستظهر الرسائل الجديدة هنا');
 }
 
 extension AppStringsX on BuildContext {

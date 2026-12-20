@@ -88,6 +88,16 @@ abstract interface class LocalNotificationService {
     String? openLabel,
   });
 
+  /// A plain message at [dateTime] (no Done / Snooze buttons), e.g.
+  /// "Eid al-Fitr tomorrow". Ignored if the time is in the past.
+  Future<void> scheduleMessage({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime dateTime,
+    String? payload,
+  });
+
   /// Taps on notifications while the app is running.
   Stream<NotificationTap> get taps;
 

@@ -108,6 +108,15 @@ class FakeNotifications implements LocalNotificationService {
 
   @override
   Future<void> cancelAll() async => scheduled.clear();
+
+  @override
+  Future<void> scheduleMessage({
+    required int id,
+    required String title,
+    required String body,
+    required DateTime dateTime,
+    String? payload,
+  }) async {}
 }
 
 class FakeHomeWidget implements HomeWidgetService {

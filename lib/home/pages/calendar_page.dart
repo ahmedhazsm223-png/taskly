@@ -1,3 +1,4 @@
+import 'package:to_do_task/core/holidays/holidays.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -233,6 +234,8 @@ class _CalendarPageState extends State<CalendarPage> {
                         const SizedBox(height: 24),
                         _DayTitle(day: _selected, count: dayTasks.length),
                         const SizedBox(height: 12),
+                        for (final h in Holidays.instance.on(_selected))
+                          _HolidayCard(key: ValueKey(h.key), holiday: h),
                         if (dayTasks.isNotEmpty) ...[
                           _ViewToggle(
                             timeline: _timeline,
@@ -754,6 +757,7 @@ class _DayCell extends StatelessWidget {
             height: 38,
             child: Stack(
               alignment: Alignment.center,
+              clipBehavior: Clip.none,
               children: [
                 // Progress ring: fills as the day's tasks get done.
                 if (total > 0)
@@ -783,6 +787,17 @@ class _DayCell extends StatelessWidget {
                   ),
                   child: Text('${day.day}'),
                 ),
+                // Eid, Ramadan, White Days…: a tiny picture in the corner.
+                if (Holidays.instance.on(day) case [final h, ...])
+                  PositionedDirectional(
+                    top: -3,
+                    end: -5,
+                    child: Opacity(
+                      opacity: inMonth ? 1 : 0.4,
+                      child: Text(h.emoji,
+                          style: const TextStyle(fontSize: 10, height: 1)),
+                    ),
+                  ),
                 // Today: a small pulsing dot.
                 if (isToday)
                   Positioned(
@@ -991,7 +1006,8 @@ class _DayTitle extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  DateFormat.yMMMM(locale).format(day),
+                  '${DateFormat.yMMMM(locale).format(day)}  ·  '
+                  '${Holidays.instance.hijriLabel(day, ar: tr.isAr)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: p.textSecondary),
@@ -1249,6 +1265,78 @@ class _ViewToggle extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Eid, Ramadan, White Days… on the selected day.
+class _HolidayCard extends StatelessWidget {
+  const _HolidayCard({super.key, required this.holiday});
+
+  final Holiday holiday;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ar = context.tr.isAr;
+    final note = holiday.note(ar);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutBack,
+      builder: (_, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: 0.9 + 0.1 * t, child: child),
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              const Color(0xFFFFC857).withValues(alpha: 0.22),
+              const Color(0xFF6FA8F5).withValues(alpha: 0.16),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(holiday.emoji, style: const TextStyle(fontSize: 22)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    holiday.name(ar),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  if (note.isNotEmpty)
+                    Text(
+                      note,
+                      style: TextStyle(fontSize: 12, color: p.textSecondary),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
