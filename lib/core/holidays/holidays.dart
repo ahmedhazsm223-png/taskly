@@ -476,11 +476,12 @@ extension SeasonLook on Season {
         Season.newYear => '🎆',
       };
 
-  /// Small decorations that float around the greeting.
+  /// A small decoration that floats next to the greeting (one, so the
+  /// name still fits on small phones).
   List<String> get sparkles => switch (this) {
-        Season.ramadan => const ['🏮', '✨', '⭐'],
-        Season.eidFitr => const ['🎈', '✨', '🍬'],
-        Season.eidAdha => const ['🕋', '✨', '🎈'],
-        Season.newYear => const ['🎊', '✨', '🥳'],
+        Season.ramadan => const ['🏮'],
+        Season.eidFitr => const ['🎈'],
+        Season.eidAdha => const ['🕋'],
+        Season.newYear => const ['🎊'],
       };
 }
