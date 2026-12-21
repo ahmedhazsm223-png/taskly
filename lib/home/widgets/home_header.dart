@@ -156,6 +156,27 @@ class HomeHeader extends StatelessWidget {
                 top: 14,
                 child: buttons,
               ),
+              // Ramadan lanterns, Eid balloons…: hanging next to the heading.
+              if (big > 0 && season != null)
+                PositionedDirectional(
+                  end: 26,
+                  top: _bar + 6 + (greet ? 30 * scale : 0) - (1 - heading) * 24,
+                  child: Opacity(
+                    opacity: heading,
+                    child: _Garland(items: season.garland),
+                  ),
+                ),
+              // New Year: Santa's sleigh flies across, now and then.
+              if (big > 0 && season == Season.newYear)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: _bar - 30,
+                  height: 40,
+                  child: IgnorePointer(
+                    child: Opacity(opacity: heading, child: const _SantaRide()),
+                  ),
+                ),
               // Greeting + big heading: shrink, fade and slide up.
               if (big > 0)
                 PositionedDirectional(
@@ -172,11 +193,11 @@ class HomeHeader extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (season != null) ...[
-                            _Greeting(
+                            _SeasonTitle(
                               key: ValueKey(season),
-                              text: tr.seasonGreeting(season, name),
-                              emoji: season.emoji,
-                              sparkles: season.sparkles,
+                              season: season,
+                              title: tr.seasonTitle(season),
+                              who: tr.seasonWho(name),
                             ),
                             const SizedBox(height: 6),
                           ] else if (name.isNotEmpty) ...[
@@ -213,18 +234,11 @@ class HomeHeader extends StatelessWidget {
 
 /// "Good morning, Sara" + a hand that waves when the screen opens.
 class _Greeting extends StatelessWidget {
-  const _Greeting({
-    super.key,
-    required this.text,
-    this.emoji = '👋',
-    this.sparkles = const [],
-  });
+  const _Greeting({required this.text});
 
   final String text;
-  final String emoji;
-
-  /// Festive seasons: little pictures that pop in after the greeting.
-  final List<String> sparkles;
+  static const emoji = '👋';
+  static const sparkles = <String>[];
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +275,7 @@ class _Greeting extends StatelessWidget {
                 Transform.rotate(
                   angle: wave,
                   alignment: Alignment.bottomRight,
-                  child: Text(emoji, style: const TextStyle(fontSize: 18)),
+                  child: const Text(emoji, style: TextStyle(fontSize: 18)),
                 ),
                 for (var i = 0; i < sparkles.length; i++)
                   Padding(
@@ -280,6 +294,346 @@ class _Greeting extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Three decorations on strings of different lengths, swinging gently.
+class _Garland extends StatefulWidget {
+  const _Garland({required this.items});
+
+  final List<String> items;
+
+  @override
+  State<_Garland> createState() => _GarlandState();
+}
+
+class _GarlandState extends State<_Garland>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  )..repeat();
+
+  static const _strings = [14.0, 34.0, 22.0];
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = context.palette.textHint.withValues(alpha: 0.5);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < widget.items.length; i++)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 10),
+              child: Transform.rotate(
+                angle: math.sin((_c.value + i * 0.3) * 2 * math.pi) * 0.12,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                        width: 1.2,
+                        height: _strings[i % _strings.length],
+                        color: line),
+                    Text(widget.items[i],
+                        style: TextStyle(fontSize: i == 1 ? 26 : 22)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Santa in his sleigh, pulled by two reindeer on reins, flying across the
+/// sky in a soft wave with a trail of stars; then a pause, and again.
+class _SantaRide extends StatefulWidget {
+  const _SantaRide();
+
+  @override
+  State<_SantaRide> createState() => _SantaRideState();
+}
+
+class _SantaRideState extends State<_SantaRide>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 16),
+  )..repeat();
+
+  static const _w = 190.0; // width of the whole team
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return LayoutBuilder(
+      builder: (_, box) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          // Flies during the first 65% of the loop, then rests.
+          final raw = (_c.value / 0.6).clamp(0.0, 1.0);
+          if (raw <= 0 || raw >= 1) return const SizedBox.shrink();
+          // Starts slowly, glides, slows down at the end.
+          final t = Curves.easeInOutSine.transform(raw);
+          final run = _c.value * 40; // soft running and bobbing
+          // Fades in and out at the edges.
+          final fade = math.min(1.0, math.min(raw, 1 - raw) * 10);
+          // Right to left (reindeer first); left to right in Arabic.
+          const seen = _w * 0.62; // width on screen after scaling
+          final travel = box.maxWidth + seen + 20;
+          final x = box.maxWidth + 10 - travel * t;
+          // A gentle arc: rises in the middle of the sky, then comes down.
+          final wave =
+              -math.sin(t * math.pi) * 5 + math.sin(t * math.pi * 3) * 1.5;
+          final team = SizedBox(
+            width: _w,
+            height: 60,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Reins from the sleigh to the reindeer.
+                Positioned.fill(
+                  child: CustomPaint(painter: _ReinsPainter(run)),
+                ),
+                // Two reindeer, legs bobbing out of step.
+                for (var i = 0; i < 2; i++)
+                  Positioned(
+                    left: i * 38.0,
+                    top: 14 + math.sin(run + i * 1.6) * 2,
+                    child: Transform.rotate(
+                      angle: math.sin(run + i * 1.6) * 0.05,
+                      child: const Text('🦌', style: TextStyle(fontSize: 30)),
+                    ),
+                  ),
+                // The sleigh with Santa and his bag of gifts.
+                Positioned(
+                  left: 96,
+                  top: 6 + math.sin(run * 0.5) * 1.5,
+                  child: const SizedBox(
+                    width: 90,
+                    height: 54,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Positioned(
+                          left: 40,
+                          top: 0,
+                          child: Text('🎁', style: TextStyle(fontSize: 20)),
+                        ),
+                        Positioned(
+                          left: 14,
+                          top: 0,
+                          child: Text('🎅', style: TextStyle(fontSize: 28)),
+                        ),
+                        Positioned(
+                          left: 4,
+                          top: 18,
+                          child: Text('🛷', style: TextStyle(fontSize: 36)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Trail of stars behind the sleigh.
+                for (var i = 0; i < 4; i++)
+                  Positioned(
+                    left: 186 + i * 16.0,
+                    top: 28 - math.sin(run * 0.7 + i) * 2,
+                    child: Opacity(
+                      // Each star twinkles softly.
+                      opacity: ((0.9 - i * 0.2) *
+                              (0.6 + 0.4 * math.sin(run * 0.8 + i * 1.3)))
+                          .clamp(0.0, 1.0),
+                      child:
+                          Text('✨', style: TextStyle(fontSize: 14.0 - i * 2)),
+                    ),
+                  ),
+              ],
+            ),
+          );
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: rtl ? box.maxWidth - x - seen : x,
+                top: wave,
+                child: Opacity(
+                  opacity: fade,
+                  child: Transform.rotate(
+                    // Nose up while rising, down while coming down.
+                    angle: math.cos(t * math.pi) * 0.05 * (rtl ? -1 : 1),
+                    child: Transform.flip(
+                      flipX: rtl,
+                      child: Transform.scale(
+                        scale: 0.62,
+                        alignment: Alignment.topLeft,
+                        child: team,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Thin golden reins from the sleigh to each reindeer.
+class _ReinsPainter extends CustomPainter {
+  _ReinsPainter(this.run);
+  final double run;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFE8B84A)
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke;
+    const sleigh = Offset(112, 36);
+    for (var i = 0; i < 2; i++) {
+      final deer = Offset(i * 38.0 + 22, 34 + math.sin(run + i * 1.6) * 3);
+      final mid = Offset((deer.dx + sleigh.dx) / 2, sleigh.dy + 6);
+      canvas.drawPath(
+        Path()
+          ..moveTo(sleigh.dx, sleigh.dy)
+          ..quadraticBezierTo(mid.dx, mid.dy, deer.dx, deer.dy),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ReinsPainter old) => old.run != run;
+}
+
+/// The event name, big and bold in the season's colors, with a light that
+/// sweeps across it every few seconds; then ", Ahmed" and the emoji.
+class _SeasonTitle extends StatefulWidget {
+  const _SeasonTitle({
+    super.key,
+    required this.season,
+    required this.title,
+    required this.who,
+  });
+
+  final Season season;
+  final String title;
+  final String who;
+
+  @override
+  State<_SeasonTitle> createState() => _SeasonTitleState();
+}
+
+class _SeasonTitleState extends State<_SeasonTitle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final s = widget.season;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final glow = s.ink(dark: dark);
+    // Dark mode: bright color with a white light. Light mode: deep color
+    // with a soft light, so it stays readable on white.
+    final deep = dark
+        ? Color.lerp(s.gradient.last, glow, 0.35)!
+        : Color.lerp(glow, Colors.black, 0.25)!;
+    final shine = dark ? Colors.white : Color.lerp(glow, Colors.white, 0.55)!;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutBack,
+      builder: (_, enter, child) => Opacity(
+        opacity: enter.clamp(0.0, 1.0),
+        child: Transform.scale(
+          scale: 0.85 + 0.15 * enter,
+          alignment: AlignmentDirectional.centerStart,
+          child: child,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, child) {
+              // The light runs during the first half, then rests.
+              final x = (_c.value * 2).clamp(0.0, 1.0) * 3 - 1;
+              return ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (r) => LinearGradient(
+                  begin: Alignment(x - 1, 0),
+                  end: Alignment(x + 1, 0),
+                  colors: [glow, deep, shine, deep, glow],
+                  stops: const [0, 0.35, 0.5, 0.65, 1],
+                ).createShader(r),
+                child: child,
+              );
+            },
+            child: Text(
+              widget.title,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.2,
+                shadows: [
+                  Shadow(
+                      color: glow.withValues(alpha: dark ? 0.6 : 0.25),
+                      blurRadius: 12),
+                ],
+              ),
+            ),
+          ),
+          if (widget.who.isNotEmpty)
+            Flexible(
+              child: Text(
+                widget.who,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: p.textSecondary,
+                ),
+              ),
+            ),
+          const SizedBox(width: 6),
+          Text(s.emoji, style: const TextStyle(fontSize: 18)),
+        ],
+      ),
     );
   }
 }

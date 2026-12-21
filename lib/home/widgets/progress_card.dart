@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:to_do_task/core/holidays/holidays.dart';
 import 'package:to_do_task/core/l10n/app_strings.dart';
 import 'package:to_do_task/core/theme/app_colors.dart';
 
@@ -22,20 +23,53 @@ class ProgressCard extends StatelessWidget {
   final int doneToday;
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Holidays.instance,
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
+    final base = context.palette;
     final tr = context.tr;
     final double ratio = total == 0 ? 0 : done / total;
     final bool allDone = total > 0 && done == total;
+    final now = DateTime.now();
+    final season = Holidays.instance.seasonOn(now);
+    final next = Holidays.instance.nextBig(now);
+    // Ramadan, Eid, New Year: deep colors with a glowing bar and a lantern.
+    // The card is dark then, so it uses the "done" (light-on-dark) colors.
+    final festive = season != null;
+    final onDark = allDone || festive;
+    final p = _CardColors(base, season);
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
+    // Festive: a plain Container. Animating between a flat color and a
+    // gradient left the gradient half see-through.
+    final card = AnimatedContainer(
+      duration: festive ? Duration.zero : const Duration(milliseconds: 400),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: allDone ? p.primary : p.surface,
+        color: festive ? null : (allDone ? p.primary : p.surface),
+        gradient: festive
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: season.gradient,
+              )
+            : null,
         borderRadius: BorderRadius.circular(22),
-        boxShadow: p.shadow,
+        border: festive
+            ? Border.all(color: season.glow.withValues(alpha: 0.35))
+            : null,
+        boxShadow: festive
+            ? [
+                BoxShadow(
+                  color: season.gradient.last.withValues(alpha: 0.45),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : p.shadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +84,7 @@ class ProgressCard extends StatelessWidget {
                       allDone ? tr.allTasksCompleted : tr.yourProgress,
                       style: TextStyle(
                         fontSize: 13,
-                        color: allDone
+                        color: onDark
                             ? p.onPrimary.withValues(alpha: 0.7)
                             : p.textSecondary,
                       ),
@@ -67,7 +101,7 @@ class ProgressCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w700,
-                                color: allDone ? p.onPrimary : p.textPrimary,
+                                color: onDark ? p.onPrimary : p.textPrimary,
                               ),
                             ),
                           ),
@@ -75,7 +109,7 @@ class ProgressCard extends StatelessWidget {
                             text: tr.tasksOf(total),
                             style: TextStyle(
                               fontSize: 15,
-                              color: allDone
+                              color: onDark
                                   ? p.onPrimary.withValues(alpha: 0.7)
                                   : p.textSecondary,
                             ),
@@ -95,8 +129,11 @@ class ProgressCard extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color:
-                        allDone ? p.onPrimary.withValues(alpha: 0.12) : p.chip,
+                    color: festive
+                        ? p.glow.withValues(alpha: 0.18)
+                        : allDone
+                            ? p.onPrimary.withValues(alpha: 0.12)
+                            : p.chip,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: allDone
@@ -112,7 +149,7 @@ class ProgressCard extends StatelessWidget {
                           suffix: '%',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: p.textPrimary,
+                            color: festive ? p.glow : p.textPrimary,
                           ),
                         ),
                 ),
@@ -122,18 +159,77 @@ class ProgressCard extends StatelessWidget {
           const SizedBox(height: 16),
           _ProgressBar(
             value: ratio,
-            track: allDone ? p.onPrimary.withValues(alpha: 0.15) : p.chip,
-            fill: allDone ? p.onPrimary : p.primary,
+            track: onDark ? p.onPrimary.withValues(alpha: 0.15) : p.chip,
+            fill: festive ? p.glow : (allDone ? p.onPrimary : p.primary),
           ),
           if (goal > 0) ...[
             const SizedBox(height: 14),
             _GoalLine(
               done: doneToday,
               goal: goal,
-              onDark: allDone,
+              onDark: onDark,
+            ),
+          ],
+          if (next != null) ...[
+            const SizedBox(height: 14),
+            _Countdown(
+              text: tr.countdown(
+                  '${next.emoji} ${next.name(tr.isAr)}',
+                  next.day
+                      .difference(DateTime(now.year, now.month, now.day))
+                      .inDays),
+              onDark: onDark,
+              glow: festive ? p.glow : null,
             ),
           ],
         ],
+      ),
+    );
+    return card;
+  }
+}
+
+/// Colors of the card: the app's own, or light-on-dark in a season.
+class _CardColors {
+  _CardColors(this.base, this.season);
+  final AppPalette base;
+  final Season? season;
+  bool get _f => season != null;
+  Color get glow => season?.glow ?? base.primary;
+  Color get onPrimary => _f ? Colors.white : base.onPrimary;
+  Color get primary => _f ? Colors.white : base.primary;
+  Color get textPrimary => _f ? Colors.white : base.textPrimary;
+  Color get textSecondary => _f ? Colors.white70 : base.textSecondary;
+  Color get chip => _f ? Colors.white.withValues(alpha: 0.12) : base.chip;
+  Color get surface => _f ? Colors.transparent : base.surface;
+  List<BoxShadow> get shadow => base.shadow;
+}
+
+/// "🎆 New Year 2027 · in 11 days".
+class _Countdown extends StatelessWidget {
+  const _Countdown({required this.text, required this.onDark, this.glow});
+
+  final String text;
+  final bool onDark;
+  final Color? glow;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: glow?.withValues(alpha: 0.16) ??
+            (onDark ? p.onPrimary.withValues(alpha: 0.12) : p.chip),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: glow ?? (onDark ? p.onPrimary : p.textPrimary),
+        ),
       ),
     );
   }
@@ -356,7 +452,9 @@ class _GoalLine extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: i < done
                         ? green
-                        : (onDark ? p.onPrimary.withValues(alpha: 0.25) : p.chip),
+                        : (onDark
+                            ? p.onPrimary.withValues(alpha: 0.25)
+                            : p.chip),
                     shape: BoxShape.circle,
                   ),
                 ),

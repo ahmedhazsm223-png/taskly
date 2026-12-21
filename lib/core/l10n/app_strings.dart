@@ -551,6 +551,14 @@ class AppStrings {
       'رمضان والعيد والأيام البيض… قبلها بيوم وفي يومها');
   String get holidayPreviewHint =>
       _t('Tap the moon to preview', 'اضغط على الهلال للمعاينة');
+  String countdown(String name, int days) => days == 1
+      ? _t('$name · tomorrow', '$name · غدًا')
+      : _t('$name · in $days days', '$name · بعد $days يوم');
+
+  /// The event name alone ("Ramadan Kareem"), shown big and shining.
+  String seasonTitle(Season s) => seasonGreeting(s, '');
+  String seasonWho(String name) =>
+      name.isEmpty ? '' : (isAr ? ' يا $name' : ', $name');
   String seasonGreeting(Season s, String name) {
     final who = name.isEmpty ? '' : (isAr ? ' يا $name' : ', $name');
     final year = DateTime.now().month == 12
@@ -561,6 +569,7 @@ class AppStrings {
       Season.eidFitr => _t('Eid Mubarak$who', 'عيد فطر مبارك$who'),
       Season.eidAdha => _t('Eid al-Adha Mubarak$who', 'عيد أضحى مبارك$who'),
       Season.newYear => _t('Happy New Year $year$who', 'سنة سعيدة $year$who'),
+      Season.whiteDays => _t('White Days$who', 'الأيام البيض$who'),
     };
   }
 

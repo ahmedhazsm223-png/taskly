@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:to_do_task/core/l10n/app_strings.dart';
+import 'package:to_do_task/core/holidays/holidays.dart';
 import 'package:to_do_task/core/theme/app_colors.dart';
 import 'package:to_do_task/home/models/task_category.dart';
 import 'package:to_do_task/home/models/task_model.dart';
@@ -53,12 +54,30 @@ class TaskCard extends StatelessWidget {
   static const _duration = Duration(milliseconds: 300);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Holidays.instance,
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final p = context.palette;
     final tr = context.tr;
     final done = task.isDone;
-    final accent = p.accent(task.colorIndex);
+    // Ramadan, Eid, New Year: tasks without their own color get the
+    // season's golden glow.
+    final season = Holidays.instance.seasonOn(DateTime.now());
+    final festive = task.colorIndex == 0 && season != null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent =
+        festive ? season.ink(dark: isDark) : p.accent(task.colorIndex);
     final category = TaskCategory.byId(task.categoryId);
+
+    // A color from the palette dresses the card without covering it: a
+    // rounded color bar, a soft light in the corner, a thin colored border
+    // and a glow (all softer when done).
+    final tinted = task.colorIndex != 0 || festive;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final base = done ? p.surface.withValues(alpha: 0.5) : p.surface;
 
     return AnimatedContainer(
       duration: _duration,
@@ -66,10 +85,25 @@ class TaskCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 7),
       decoration: BoxDecoration(
         // Completed tasks sink back: flatter, see-through, thin border.
-        color: done ? p.surface.withValues(alpha: 0.5) : p.surface,
+        color: base,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: done ? p.border : Colors.transparent),
-        boxShadow: done ? const [] : p.shadow,
+        border: Border.all(
+          color: tinted
+              ? accent.withValues(alpha: done ? 0.2 : 0.4)
+              : (done ? p.border : Colors.transparent),
+          width: tinted ? 1.2 : 1,
+        ),
+        boxShadow: done
+            ? const []
+            : tinted
+                ? [
+                    BoxShadow(
+                      color: accent.withValues(alpha: dark ? 0.22 : 0.16),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : p.shadow,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
@@ -143,169 +177,226 @@ class TaskCard extends StatelessWidget {
               // opens, and a fixed width would overflow.
             ],
           ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(6, 10, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (colorPickerOpen) _colorPicker(p),
-                Row(
-                  children: [
-                    TaskCheck(
-                      value: done,
-                      color: accent,
-                      checkColor:
-                          task.colorIndex == 0 ? p.onPrimary : Colors.white,
-                      onChanged: (v) {
-                        if (v) HapticFeedback.lightImpact();
-                        onToggle(v);
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnimatedDefaultTextStyle(
-                            duration: _duration,
-                            style: TextStyle(
-                              color: done ? p.textSecondary : p.textPrimary,
-                              decoration: done
-                                  ? TextDecoration.lineThrough
-                                  : TextDecoration.none,
-                              decorationColor: p.textSecondary,
-                              decorationThickness: 2,
-                              fontWeight:
-                                  done ? FontWeight.w400 : FontWeight.w600,
-                              fontSize: 16,
-                              fontFamily:
-                                  DefaultTextStyle.of(context).style.fontFamily,
-                            ),
-                            child: Text(task.title),
-                          ),
-                          if (task.notes.isNotEmpty) ...[
-                            const SizedBox(height: 3),
-                            Text(
-                              task.notes,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.3,
-                                color: p.textSecondary,
-                              ),
-                            ),
+          child: Stack(
+            children: [
+              if (tinted) ...[
+                // Soft light from the top corner.
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: AlignmentDirectional.topStart
+                              .resolve(Directionality.of(context)),
+                          radius: 1.3,
+                          colors: [
+                            accent.withValues(
+                                alpha: (dark ? 0.20 : 0.13) * (done ? 0.4 : 1)),
+                            accent.withValues(alpha: 0),
                           ],
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Rounded color bar on the side.
+                PositionedDirectional(
+                  start: 5,
+                  top: 16,
+                  bottom: 16,
+                  child: AnimatedContainer(
+                    duration: _duration,
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: done ? 0.4 : 1),
+                      borderRadius: BorderRadius.circular(4),
+                      boxShadow: done
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.6),
+                                blurRadius: 6,
+                              ),
+                            ],
+                    ),
+                  ),
+                ),
+              ],
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(6, 10, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (colorPickerOpen) _colorPicker(p),
+                    Row(
+                      children: [
+                        TaskCheck(
+                          value: done,
+                          color: accent,
+                          checkColor: festive
+                              ? (isDark
+                                  ? const Color(0xFF1B1F4B)
+                                  : Colors.white)
+                              : task.colorIndex == 0
+                                  ? p.onPrimary
+                                  : Colors.white,
+                          onChanged: (v) {
+                            if (v) HapticFeedback.lightImpact();
+                            onToggle(v);
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (task.pinned && !done)
-                                _Chip(
-                                  icon: CupertinoIcons.pin_fill,
-                                  iconColor: const Color(0xFFFF9F0A),
-                                  label: tr.pinned,
-                                  strong: true,
+                              AnimatedDefaultTextStyle(
+                                duration: _duration,
+                                style: TextStyle(
+                                  color: done ? p.textSecondary : p.textPrimary,
+                                  decoration: done
+                                      ? TextDecoration.lineThrough
+                                      : TextDecoration.none,
+                                  decorationColor: p.textSecondary,
+                                  decorationThickness: 2,
+                                  fontWeight:
+                                      done ? FontWeight.w400 : FontWeight.w600,
+                                  fontSize: 16,
+                                  fontFamily: DefaultTextStyle.of(context)
+                                      .style
+                                      .fontFamily,
                                 ),
-                              if (task.priority != TaskPriority.none && !done)
-                                _Chip(
-                                  icon: CupertinoIcons.flag_fill,
-                                  iconColor: priorityColor(task.priority),
-                                  label: priorityName(tr, task.priority),
-                                  strong: true,
-                                ),
-                              if (category != null)
-                                _Chip(
-                                  icon: category.icon,
-                                  iconColor: category.color,
-                                  label: tr.categoryName(category.id),
-                                ),
-                              if (task.everyDay)
-                                _Chip(
-                                  icon: CupertinoIcons.arrow_2_circlepath,
-                                  label: repeatText(context, task),
-                                  strong: true,
-                                ),
-                              if (task.dueDate != null)
-                                _Chip(
-                                  icon: task.alarm
-                                      ? CupertinoIcons.alarm_fill
-                                      : CupertinoIcons.bell,
-                                  label: [
-                                    if (task.isOverdue) tr.overdue,
-                                    formatDue(context, task.dueDate!),
-                                    if (task.repeatMinutes != null)
-                                      '🔁 ${tr.every(task.repeatMinutes!)}',
-                                  ].join(' · '),
-                                  danger: task.isOverdue,
-                                )
-                              else if (!task.everyDay)
+                                child: Text(task.title),
+                              ),
+                              if (task.notes.isNotEmpty) ...[
+                                const SizedBox(height: 3),
                                 Text(
-                                  formatDue(context, task.createdAt,
-                                      withTime: false),
+                                  task.notes,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
+                                    height: 1.3,
                                     color: p.textSecondary,
                                   ),
                                 ),
-                              AnimatedSwitcher(
-                                duration: _duration,
-                                transitionBuilder: (c, a) => FadeTransition(
-                                  opacity: a,
-                                  child: ScaleTransition(scale: a, child: c),
-                                ),
-                                child: done
-                                    ? _Chip(
-                                        key: const ValueKey('done'),
-                                        label: tr.completed,
-                                        strong: true,
-                                      )
-                                    : const SizedBox.shrink(
-                                        key: ValueKey('open'),
+                              ],
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  if (task.pinned && !done)
+                                    _Chip(
+                                      icon: CupertinoIcons.pin_fill,
+                                      iconColor: const Color(0xFFFF9F0A),
+                                      label: tr.pinned,
+                                      strong: true,
+                                    ),
+                                  if (task.priority != TaskPriority.none &&
+                                      !done)
+                                    _Chip(
+                                      icon: CupertinoIcons.flag_fill,
+                                      iconColor: priorityColor(task.priority),
+                                      label: priorityName(tr, task.priority),
+                                      strong: true,
+                                    ),
+                                  if (category != null)
+                                    _Chip(
+                                      icon: category.icon,
+                                      iconColor: category.color,
+                                      label: tr.categoryName(category.id),
+                                    ),
+                                  if (task.everyDay)
+                                    _Chip(
+                                      icon: CupertinoIcons.arrow_2_circlepath,
+                                      label: repeatText(context, task),
+                                      strong: true,
+                                    ),
+                                  if (task.dueDate != null)
+                                    _Chip(
+                                      icon: task.alarm
+                                          ? CupertinoIcons.alarm_fill
+                                          : CupertinoIcons.bell,
+                                      label: [
+                                        if (task.isOverdue) tr.overdue,
+                                        formatDue(context, task.dueDate!),
+                                        if (task.repeatMinutes != null)
+                                          '🔁 ${tr.every(task.repeatMinutes!)}',
+                                      ].join(' · '),
+                                      danger: task.isOverdue,
+                                    )
+                                  else if (!task.everyDay)
+                                    Text(
+                                      formatDue(context, task.createdAt,
+                                          withTime: false),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: p.textSecondary,
                                       ),
+                                    ),
+                                  AnimatedSwitcher(
+                                    duration: _duration,
+                                    transitionBuilder: (c, a) => FadeTransition(
+                                      opacity: a,
+                                      child:
+                                          ScaleTransition(scale: a, child: c),
+                                    ),
+                                    child: done
+                                        ? _Chip(
+                                            key: const ValueKey('done'),
+                                            label: tr.completed,
+                                            strong: true,
+                                          )
+                                        : const SizedBox.shrink(
+                                            key: ValueKey('open'),
+                                          ),
+                                  ),
+                                ],
                               ),
+                              if (task.action != null && !task.isDone) ...[
+                                const SizedBox(height: 10),
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: TaskActionButton(action: task.action!),
+                                ),
+                              ],
+                              if (task.attachments.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                AttachmentStrip(items: task.attachments),
+                              ],
+                              if (task.voice != null) ...[
+                                const SizedBox(height: 8),
+                                VoicePlayer(
+                                  key: ValueKey(task.voice!.path),
+                                  note: task.voice!,
+                                  compact: true,
+                                ),
+                              ],
+                              if (task.subtasks.isNotEmpty)
+                                _Checklist(
+                                  task: task,
+                                  onToggle: onSubtaskToggle,
+                                ),
                             ],
                           ),
-                          if (task.action != null && !task.isDone) ...[
-                            const SizedBox(height: 10),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: TaskActionButton(action: task.action!),
-                            ),
-                          ],
-                          if (task.attachments.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            AttachmentStrip(items: task.attachments),
-                          ],
-                          if (task.voice != null) ...[
-                            const SizedBox(height: 8),
-                            VoicePlayer(
-                              key: ValueKey(task.voice!.path),
-                              note: task.voice!,
-                              compact: true,
-                            ),
-                          ],
-                          if (task.subtasks.isNotEmpty)
-                            _Checklist(
-                              task: task,
-                              onToggle: onSubtaskToggle,
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    CircleButton(
-                      icon: CupertinoIcons.paintbrush,
-                      onTap: onColorButton,
-                      size: 36,
-                      flat: true,
+                        ),
+                        const SizedBox(width: 8),
+                        CircleButton(
+                          icon: tinted
+                              ? CupertinoIcons.paintbrush_fill
+                              : CupertinoIcons.paintbrush,
+                          onTap: onColorButton,
+                          size: 36,
+                          flat: true,
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -323,24 +414,38 @@ class TaskCard extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(end: 10),
             child: GestureDetector(
               onTap: () => onColorPicked(index),
-              child: Container(
-                width: 32,
-                height: 32,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                width: selected ? 36 : 30,
+                height: selected ? 36 : 30,
                 decoration: BoxDecoration(
-                  color: p.accent(index),
+                  // The first circle means "no color": empty with a ⊘.
+                  color: index == 0 ? p.chip : p.accent(index),
                   shape: BoxShape.circle,
+                  boxShadow: selected && index != 0
+                      ? [
+                          BoxShadow(
+                            color: p.accent(index).withValues(alpha: 0.5),
+                            blurRadius: 10,
+                          ),
+                        ]
+                      : null,
                   border: Border.all(
                     color: selected ? p.textPrimary : p.border,
                     width: selected ? 2 : 1,
                   ),
                 ),
-                child: selected
+                child: index == 0
                     ? Icon(
-                        Icons.check,
-                        color: index == 0 ? p.onPrimary : Colors.white,
-                        size: 16,
+                        selected ? CupertinoIcons.checkmark : CupertinoIcons.nosign,
+                        color: p.textSecondary,
+                        size: selected ? 16 : 18,
                       )
-                    : null,
+                    : selected
+                        ? const Icon(CupertinoIcons.checkmark,
+                            color: Colors.white, size: 16)
+                        : null,
               ),
             ),
           );

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:firebase_remote_config/firebase_remote_config.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:to_do_task/core/cache/shared_pref_helper.dart';
@@ -8,7 +9,7 @@ import 'package:to_do_task/core/firebase/app_firebase.dart';
 import 'package:to_do_task/core/notifications/app_local_notifications.dart';
 
 /// A festive time of the year: Taskly's header dresses up for it.
-enum Season { ramadan, eidFitr, eidAdha, newYear }
+enum Season { ramadan, eidFitr, eidAdha, newYear, whiteDays }
 
 /// One special day on the calendar (Eid, Ramadan, White Days…).
 @immutable
@@ -342,6 +343,25 @@ class Holidays extends ChangeNotifier {
     return list;
   }
 
+  /// The next big occasion (Ramadan, Eid, New Year…) in the next 30 days,
+  /// for the countdown on the progress card.
+  Holiday? nextBig(DateTime now) {
+    final today = _date(now);
+    const big = [
+      'ramadan_',
+      'eid_fitr_',
+      'eid_adha_',
+      'new_year_',
+      'hijri_new_year_',
+      'arafah_'
+    ];
+    for (final h in between(today.add(const Duration(days: 1)),
+        today.add(const Duration(days: 30)))) {
+      if (big.any(h.key.startsWith)) return h;
+    }
+    return null;
+  }
+
   /// The festive season on [day] (Ramadan, Eid days, New Year), or null.
   Season? seasonOn(DateTime day) {
     if (_preview != null) return _preview;
@@ -361,6 +381,16 @@ class Holidays extends ChangeNotifier {
         }
         if (inRange(10, 1, 10, 3)) return Season.eidFitr;
         if (inRange(12, 10, 12, 13)) return Season.eidAdha;
+      }
+      // White Days: 13–15 of each Hijri month (not in Ramadan).
+      for (final (y, m) in [
+        (h.hYear, h.hMonth),
+        h.hMonth == 1 ? (h.hYear - 1, 12) : (h.hYear, h.hMonth - 1),
+      ]) {
+        if (m == 9) continue;
+        if (!d.isBefore(_g(y, m, 13)) && !d.isAfter(_g(y, m, 15))) {
+          return Season.whiteDays;
+        }
       }
     } catch (_) {}
     return null;
@@ -474,6 +504,7 @@ extension SeasonLook on Season {
         Season.eidFitr => '🎉',
         Season.eidAdha => '🐑',
         Season.newYear => '🎆',
+        Season.whiteDays => '🤍',
       };
 
   /// A small decoration that floats next to the greeting (one, so the
@@ -483,5 +514,48 @@ extension SeasonLook on Season {
         Season.eidFitr => const ['🎈'],
         Season.eidAdha => const ['🕋'],
         Season.newYear => const ['🎊'],
+        Season.whiteDays => const ['🌕'],
+      };
+}
+
+/// Colors of each season (cards, progress card, decorations).
+extension SeasonColors on Season {
+  /// Two deep colors for the festive progress card.
+  List<Color> get gradient => switch (this) {
+        Season.ramadan => const [Color(0xFF1B1F4B), Color(0xFF41306E)],
+        Season.eidFitr => const [Color(0xFF5B2A86), Color(0xFFC2416B)],
+        Season.eidAdha => const [Color(0xFF0E4D3B), Color(0xFF1F7D5C)],
+        Season.newYear => const [Color(0xFF0F1838), Color(0xFF2E3D91)],
+        Season.whiteDays => const [Color(0xFF1E2A3A), Color(0xFF3B4C63)],
+      };
+
+  /// The bright color: progress bar, task cards' side bar.
+  Color get glow => switch (this) {
+        Season.ramadan => const Color(0xFFF5C451),
+        Season.eidFitr => const Color(0xFFFFD166),
+        Season.eidAdha => const Color(0xFFF2C94C),
+        Season.newYear => const Color(0xFF8FE3FF),
+        Season.whiteDays => const Color(0xFFF4F1E6),
+      };
+
+  /// The season color on the app's background: the bright [glow] in dark
+  /// mode, a deeper shade that reads well on white in light mode.
+  Color ink({required bool dark}) => dark
+      ? glow
+      : switch (this) {
+          Season.ramadan => const Color(0xFFB7791F),
+          Season.eidFitr => const Color(0xFFC2416B),
+          Season.eidAdha => const Color(0xFF1F7D5C),
+          Season.newYear => const Color(0xFF2E6FD8),
+          Season.whiteDays => const Color(0xFF7D8AA3),
+        };
+
+  /// Things that hang from the top of the home screen.
+  List<String> get garland => switch (this) {
+        Season.ramadan => const ['🏮', '🌙', '🏮'],
+        Season.eidFitr => const ['🎈', '🎉', '🎈'],
+        Season.eidAdha => const ['🎈', '🐑', '🎈'],
+        Season.newYear => const ['⭐', '🎄', '🎁'],
+        Season.whiteDays => const ['✨', '🌕', '✨'],
       };
 }
