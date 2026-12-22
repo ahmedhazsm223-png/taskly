@@ -37,7 +37,7 @@ class Holiday {
   final String noteEn;
   final String noteAr;
 
-  /// Notification the evening before (8 PM) / on the morning of the day (9 AM).
+  /// Notification the evening before (10 PM) / when the day starts (12 AM).
   final bool remindBefore;
   final bool remindOnDay;
 
@@ -436,13 +436,14 @@ class Holidays extends ChangeNotifier {
     final planned = {...?prefs.getStringList(_plannedKey)};
     var id = _firstId;
     for (final h in soon) {
-      // Two reminders per occasion: the evening before and the morning of
-      // its first day. White Days last 3 days: only the first one counts.
+      // Two reminders per occasion: 10 PM the evening before ("tomorrow")
+      // and 12 AM when its first day starts ("today"). White Days last
+      // 3 days: only the first one counts.
       if (h.key.startsWith('white_') && !h.remindBefore) continue;
-      // The evening before, 8 PM.
+      // The evening before, 10 PM.
       final before = h.day
           .subtract(const Duration(days: 1))
-          .add(const Duration(hours: 20));
+          .add(const Duration(hours: 22));
       if (before.isAfter(now)) {
         await n.scheduleMessage(
           id: id++,
@@ -456,8 +457,8 @@ class Holidays extends ChangeNotifier {
           payload: 'holiday',
         );
       }
-      // The morning of the first day, 9 AM.
-      final at = h.day.add(const Duration(hours: 9));
+      // When the first day starts, 12 AM.
+      final at = h.day;
       final today = _date(now) == h.day;
       if (at.isAfter(now)) {
         await n.scheduleMessage(
@@ -469,7 +470,7 @@ class Holidays extends ChangeNotifier {
         );
         planned.add(h.key);
       } else if (today && !planned.contains(h.key)) {
-        // 9 AM already passed and nothing was set for it (the phone was
+        // 12 AM already passed and nothing was set for it (the phone was
         // off, or the app was installed or updated after 9): show it now.
         await n.scheduleMessage(
           id: id++,
