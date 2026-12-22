@@ -398,6 +398,9 @@ class AppLocalNotifications implements LocalNotificationService {
     String? payload,
   }) async {
     if (!_isReady || !dateTime.isAfter(DateTime.now())) return;
+    // Exact when allowed: phones that save battery hard (Realme, Xiaomi…)
+    // may delay an inexact alarm by hours or drop it.
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
       id,
       title,
@@ -405,7 +408,9 @@ class AppLocalNotifications implements LocalNotificationService {
       tz.TZDateTime.from(dateTime, tz.local),
       _messageDetails(1),
       payload: payload,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: exact
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
     );
   }
 

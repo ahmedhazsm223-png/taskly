@@ -430,7 +430,10 @@ class Holidays extends ChangeNotifier {
       return;
     }
     final now = DateTime.now();
-    final soon = between(now, now.add(_ahead));
+    // Today's occasions too (from midnight), for the missed-9-AM case.
+    final soon = between(_date(now), now.add(_ahead));
+    // Occasions whose day-notification was already set (or shown).
+    final planned = {...?prefs.getStringList(_plannedKey)};
     var id = _firstId;
     for (final h in soon) {
       if (h.remindBefore) {
@@ -451,20 +454,50 @@ class Holidays extends ChangeNotifier {
           );
         }
       }
-      if (h.remindOnDay) {
-        final at = h.day.add(const Duration(hours: 9));
-        if (at.isAfter(now)) {
-          await n.scheduleMessage(
-            id: id++,
-            title: '${h.emoji} ${h.name(ar)}',
-            body: h.note(ar),
-            dateTime: at,
-            payload: 'holiday',
-          );
-        }
+      // Every occasion gets a notification on its day at 9 AM.
+      final at = h.day.add(const Duration(hours: 9));
+      final today = _date(now) == h.day;
+      if (at.isAfter(now)) {
+        await n.scheduleMessage(
+          id: id++,
+          title: _todayTitle(h, ar),
+          body: _todayBody(h, ar),
+          dateTime: at,
+          payload: 'holiday',
+        );
+        planned.add(h.key);
+      } else if (today && !planned.contains(h.key)) {
+        // 9 AM already passed and nothing was set for it (the phone was
+        // off, or the app was installed or updated after 9): show it now.
+        await n.scheduleMessage(
+          id: id++,
+          title: _todayTitle(h, ar),
+          body: _todayBody(h, ar),
+          dateTime: now.add(const Duration(seconds: 5)),
+          payload: 'holiday',
+        );
+        planned.add(h.key);
       }
     }
     await prefs.setInt(_countKey, id - _firstId);
+    // Keep only keys of occasions that are still near.
+    final near = between(now.subtract(const Duration(days: 2)), now.add(_ahead))
+        .map((h) => h.key)
+        .toSet();
+    await prefs.setStringList(
+        _plannedKey, planned.where(near.contains).toList());
+  }
+
+  static const _plannedKey = 'holiday_planned';
+
+  String _todayTitle(Holiday h, bool ar) =>
+      '${h.emoji} ${h.name(ar)} · ${ar ? 'اليوم' : 'today'}';
+
+  String _todayBody(Holiday h, bool ar) {
+    if (!h.fast) return h.note(ar);
+    return ar
+        ? '${h.note(ar)}. تقبّل الله صيامك 🤍'
+        : '${h.note(ar)}. May Allah accept your fast 🤍';
   }
 
   static const _monthsEn = [
