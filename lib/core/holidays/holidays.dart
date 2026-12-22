@@ -436,25 +436,27 @@ class Holidays extends ChangeNotifier {
     final planned = {...?prefs.getStringList(_plannedKey)};
     var id = _firstId;
     for (final h in soon) {
-      if (h.remindBefore) {
-        final at = h.day
-            .subtract(const Duration(days: 1))
-            .add(const Duration(hours: 20));
-        if (at.isAfter(now)) {
-          await n.scheduleMessage(
-            id: id++,
-            title: '${h.emoji} ${h.name(ar)} · ${ar ? 'غدًا' : 'tomorrow'}',
-            body: h.fast
-                ? (ar
-                    ? 'غدًا صيام سنة. لا تنسَ نية الصيام والسحور 🤍'
-                    : 'Tomorrow is a Sunnah fast. Remember your intention and suhoor 🤍')
-                : h.note(ar),
-            dateTime: at,
-            payload: 'holiday',
-          );
-        }
+      // Two reminders per occasion: the evening before and the morning of
+      // its first day. White Days last 3 days: only the first one counts.
+      if (h.key.startsWith('white_') && !h.remindBefore) continue;
+      // The evening before, 8 PM.
+      final before = h.day
+          .subtract(const Duration(days: 1))
+          .add(const Duration(hours: 20));
+      if (before.isAfter(now)) {
+        await n.scheduleMessage(
+          id: id++,
+          title: '${h.emoji} ${h.name(ar)} · ${ar ? 'غدًا' : 'tomorrow'}',
+          body: h.fast
+              ? (ar
+                  ? 'غدًا صيام سنة. لا تنسَ نية الصيام والسحور 🤍'
+                  : 'Tomorrow is a Sunnah fast. Remember your intention and suhoor 🤍')
+              : h.note(ar),
+          dateTime: before,
+          payload: 'holiday',
+        );
       }
-      // Every occasion gets a notification on its day at 9 AM.
+      // The morning of the first day, 9 AM.
       final at = h.day.add(const Duration(hours: 9));
       final today = _date(now) == h.day;
       if (at.isAfter(now)) {

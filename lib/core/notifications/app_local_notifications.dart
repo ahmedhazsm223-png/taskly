@@ -367,8 +367,9 @@ class AppLocalNotifications implements LocalNotificationService {
     await requestPermission();
     // Alarms ring exactly on time when the phone allows it. "Inexact"
     // needs no special permission, but may be a few minutes late.
-    final exact =
-        alarm && (await _android?.canScheduleExactNotifications() ?? false);
+    // Exact when allowed, for every reminder: battery savers (Realme,
+    // Xiaomi…) may delay an inexact one by an hour or drop it.
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
     await _plugin.zonedSchedule(
       id,
       title,
@@ -376,9 +377,11 @@ class AppLocalNotifications implements LocalNotificationService {
       tz.TZDateTime.from(first, tz.local),
       alarm ? _alarmDetailsWith(openLabel) : _detailsWith(openLabel),
       payload: payload,
-      androidScheduleMode: exact
-          ? AndroidScheduleMode.alarmClock
-          : AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: !exact
+          ? AndroidScheduleMode.inexactAllowWhileIdle
+          : alarm
+              ? AndroidScheduleMode.alarmClock
+              : AndroidScheduleMode.exactAllowWhileIdle,
       // Repeat every day at the same hour and minute.
       matchDateTimeComponents: switch (repeat) {
         ReminderRepeat.daily => DateTimeComponents.time,
