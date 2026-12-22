@@ -317,8 +317,8 @@ class Holidays extends ChangeNotifier {
           ar: 'الأيام البيض',
           noteEn: 'Sunnah fast · $d ${_monthsEn[m - 1]}',
           noteAr: 'صيام سنة · $d ${_monthsAr[m - 1]}',
-          // One reminder, the evening before the first White Day.
-          remindBefore: d == days.first,
+          // Each White Day is a fast: remind before every one of them.
+          remindBefore: true,
           fast: true,
         ));
       }
@@ -437,9 +437,8 @@ class Holidays extends ChangeNotifier {
     var id = _firstId;
     for (final h in soon) {
       // Two reminders per occasion: 10 PM the evening before ("tomorrow")
-      // and 12 AM when its first day starts ("today"). White Days last
-      // 3 days: only the first one counts.
-      if (h.key.startsWith('white_') && !h.remindBefore) continue;
+      // and 12 AM when its day starts ("today"). Each of the 3 White Days
+      // gets both, because each one is a fast.
       // The evening before, 10 PM.
       final before = h.day
           .subtract(const Duration(days: 1))
