@@ -10,6 +10,14 @@
 ![CI](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-2088FF?style=flat&logo=githubactions&logoColor=white)
 
 <p>
+  <a href="https://github.com/ahmedhazsm223-png/taskly/releases/latest">
+    <img src="https://img.shields.io/badge/Download-APK%20for%20Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" height="44" />
+  </a>
+</p>
+
+> Install the APK on Android (allow "Install unknown apps"). Updates arrive inside the app automatically.
+
+<p>
   <img src="docs/screenshots/home.png" width="160" />
   <img src="docs/screenshots/calendar.png" width="160" />
   <img src="docs/screenshots/daily.png" width="160" />
